@@ -31,10 +31,14 @@ export async function applySignatureToPdf(
     const pageWidth = page.getWidth();
     const pageHeight = page.getHeight();
 
-    // Decode base64 PNG data URL
-    const base64Data = placement.signatureDataUrl.split(',')[1];
+    // Decode base64 PNG/JPEG data URL
+    const [header, base64Data] = placement.signatureDataUrl.split(',');
     const imageBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-    const pngImage = await pdfDoc.embedPng(imageBytes);
+    const lowerHeader = header.toLowerCase();
+    const embeddedImage =
+      lowerHeader.includes('image/jpeg') || lowerHeader.includes('image/jpg')
+        ? await pdfDoc.embedJpg(imageBytes)
+        : await pdfDoc.embedPng(imageBytes);
 
     const pdfW = placement.normWidth * pageWidth;
     const pdfH = placement.normHeight * pageHeight;
@@ -42,7 +46,7 @@ export async function applySignatureToPdf(
     // PDF origin (0,0) is at bottom-left, web is top-left
     const pdfY = pageHeight - (placement.normY * pageHeight + pdfH);
 
-    page.drawImage(pngImage, {
+    page.drawImage(embeddedImage, {
       x: pdfX,
       y: Math.max(0, pdfY),
       width: pdfW,

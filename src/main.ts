@@ -16,8 +16,12 @@ import { convertImagesToPdf, type ImageToPdfOptions } from './tools/jpgToPdf';
 import { applySignatureToPdf, type SignaturePlacement } from './tools/sign';
 import { convertPdfToMarkdown } from './tools/pdfToMarkdown';
 import { compressPdf, type CompressionLevel } from './tools/compress';
-import { convertWordToPdf } from './tools/wordToPdf';
+import { convertWordToPdf, checkBackendHealth } from './tools/wordToPdf';
 import { convertPdfToWord } from './tools/pdfToWord';
+import { convertPdfToImages, type PdfToImageOptions } from './tools/pdfToImage';
+import { applyWatermarkAndPageNumbers, type WatermarkOptions } from './tools/watermark';
+import { organizePdfPages, type PageOperation, type PageRotation } from './tools/organize';
+import { parseToolIdFromHash, formatToolHash } from './utils/router';
 
 // Application State
 interface AppState {
@@ -32,6 +36,7 @@ interface AppState {
     filename: string;
     originalSize?: number;
     newSize?: number;
+    keptOriginal?: boolean;
     markdownText?: string;
     pageCount?: number;
     wordCount?: number;
@@ -40,12 +45,16 @@ interface AppState {
   // Tool-specific sub-states
   splitSelectedPages: Set<number>;
   splitMode: 'single' | 'zip';
+  organizePages: PageOperation[];
   compressLevel: CompressionLevel;
   jpgOptions: ImageToPdfOptions;
+  pdfToImageOptions: PdfToImageOptions;
+  watermarkOptions: WatermarkOptions;
   signTargetPage: number;
   signPenColor: string;
   signBoxNorm: { x: number; y: number; w: number; h: number };
   signatureDataUrl: string | null;
+  signPlacements: SignaturePlacement[];
   markdownOptions: {
     smartParagraphs: boolean;
     detectHeadings: boolean;
@@ -63,12 +72,25 @@ const state: AppState = {
   resultBlob: null,
   splitSelectedPages: new Set([0]),
   splitMode: 'single',
+  organizePages: [],
   compressLevel: 'recommended',
   jpgOptions: { pageSize: 'a4', orientation: 'auto', margin: 0 },
+  pdfToImageOptions: { format: 'jpeg', quality: 0.9, scale: 2 },
+  watermarkOptions: {
+    text: 'CONFIDENTIAL',
+    opacity: 0.25,
+    fontSize: 48,
+    rotation: -45,
+    color: 'gray',
+    addPageNumbers: false,
+    pageNumberPosition: 'bottom-center',
+    pageNumberFormat: 'hal-of-total',
+  },
   signTargetPage: 0,
   signPenColor: '#000000',
   signBoxNorm: { x: 0.1, y: 0.7, w: 0.3, h: 0.15 },
   signatureDataUrl: null,
+  signPlacements: [],
   markdownOptions: {
     smartParagraphs: true,
     detectHeadings: true,
@@ -201,7 +223,7 @@ function removeUploadedFile(id: string | undefined): void {
   }
 }
 
-function selectTool(tool: ToolInfo | null): void {
+function selectTool(tool: ToolInfo | null, syncHash = true): void {
   clearUploadedFiles();
   state.currentTool = tool;
   state.isProcessing = false;
@@ -210,7 +232,15 @@ function selectTool(tool: ToolInfo | null): void {
   state.resultBlob = null;
   state.resultDetails = undefined;
   state.splitSelectedPages = new Set([0]);
+  state.organizePages = [];
   state.signatureDataUrl = null;
+  state.signPlacements = [];
+  if (syncHash && typeof window !== 'undefined') {
+    const targetHash = formatToolHash(tool?.id ?? null);
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
   renderApp();
 }
@@ -303,14 +333,217 @@ function bindWorkspaceEvents(): void {
     bindMergeControls();
   } else if (tool.id === 'split') {
     bindSplitControls();
+  } else if (tool.id === 'organize') {
+    bindOrganizeControls();
   } else if (tool.id === 'compress') {
     bindCompressControls();
   } else if (tool.id === 'jpg-to-pdf') {
     bindJpgToPdfControls();
+  } else if (tool.id === 'pdf-to-image') {
+    bindPdfToImageControls();
+  } else if (tool.id === 'watermark') {
+    bindWatermarkControls();
   } else if (tool.id === 'sign') {
     bindSignControls();
   } else if (tool.id === 'pdf-to-markdown') {
     bindPdfToMarkdownControls();
+  } else if (tool.id === 'word-to-pdf' || tool.id === 'pdf-to-word') {
+    updateConversionEngineStatus();
+  }
+}
+
+async function updateConversionEngineStatus(): Promise<void> {
+  const statusEl = document.getElementById('conversion-engine-status');
+  if (!statusEl) return;
+
+  const health = await checkBackendHealth();
+  if (!document.body.contains(statusEl)) return;
+
+  if (health.available) {
+    statusEl.className =
+      'px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-medium text-emerald-800 dark:text-emerald-200 flex items-center gap-2';
+    statusEl.innerHTML =
+      '<span class="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 flex-shrink-0"></span><span>Engine aktif: <strong>Server Presisi (LibreOffice)</strong></span>';
+  } else {
+    statusEl.className =
+      'px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center gap-2';
+    statusEl.innerHTML =
+      '<span class="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 flex-shrink-0"></span><span>Engine aktif: <strong>Lokal Browser (Fallback Otomatis)</strong></span>';
+  }
+}
+
+async function bindOrganizeControls(): Promise<void> {
+  const fileItem = state.files[0];
+  const grid = document.getElementById('organize-thumbnails-grid');
+  if (!fileItem || !grid) return;
+
+  let thumbUrls: string[] = [];
+  let totalPages = 0;
+
+  const renderGrid = () => {
+    grid.innerHTML = '';
+    if (state.organizePages.length === 0) {
+      grid.innerHTML =
+        '<div class="col-span-full py-8 text-center text-xs text-slate-500 dark:text-slate-300">Semua halaman dihapus. Klik Reset Urutan &amp; Rotasi untuk memulihkan.</div>';
+      return;
+    }
+
+    state.organizePages.forEach((op, idx) => {
+      const card = document.createElement('div');
+      card.className =
+        'rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 flex flex-col gap-2 shadow-xs';
+      card.innerHTML = `
+        <div class="w-full aspect-[3/4] rounded-lg bg-slate-50 dark:bg-slate-900 overflow-hidden flex items-center justify-center border border-slate-200 dark:border-slate-700">
+          <img src="${thumbUrls[op.pageIndex] || ''}" alt="Halaman asli ${op.pageIndex + 1}" class="max-w-full max-h-full object-contain transition-transform duration-200" style="transform: rotate(${op.rotation}deg);" />
+        </div>
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200 px-0.5">
+          <span>#${idx + 1} (Hal. ${op.pageIndex + 1})</span>
+          <span class="text-slate-500 dark:text-slate-300 font-mono">${op.rotation}°</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" data-org-left="${idx}" ${idx === 0 ? 'disabled' : ''} aria-label="Geser halaman ${op.pageIndex + 1} ke kiri" class="min-h-[44px] min-w-[44px] rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-40 flex items-center justify-center cursor-pointer transition-colors" title="Geser kiri">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <button type="button" data-org-right="${idx}" ${idx === state.organizePages.length - 1 ? 'disabled' : ''} aria-label="Geser halaman ${op.pageIndex + 1} ke kanan" class="min-h-[44px] min-w-[44px] rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-40 flex items-center justify-center cursor-pointer transition-colors" title="Geser kanan">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button type="button" data-org-rotate="${idx}" aria-label="Putar halaman ${op.pageIndex + 1} sebesar 90 derajat" class="min-h-[44px] min-w-[44px] rounded-lg bg-steelblue-50 dark:bg-steelblue-950/60 hover:bg-steelblue-100 dark:hover:bg-steelblue-900/60 text-steelblue-700 dark:text-steelblue-300 flex items-center justify-center cursor-pointer transition-colors" title="Putar 90°">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+          <button type="button" data-org-delete="${idx}" aria-label="Hapus halaman ${op.pageIndex + 1}" class="min-h-[44px] min-w-[44px] rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center cursor-pointer transition-colors" title="Hapus">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      `;
+
+      card.querySelector('[data-org-left]')?.addEventListener('click', () => {
+        if (idx > 0) {
+          const temp = state.organizePages[idx];
+          state.organizePages[idx] = state.organizePages[idx - 1];
+          state.organizePages[idx - 1] = temp;
+          renderGrid();
+        }
+      });
+
+      card.querySelector('[data-org-right]')?.addEventListener('click', () => {
+        if (idx < state.organizePages.length - 1) {
+          const temp = state.organizePages[idx];
+          state.organizePages[idx] = state.organizePages[idx + 1];
+          state.organizePages[idx + 1] = temp;
+          renderGrid();
+        }
+      });
+
+      card.querySelector('[data-org-rotate]')?.addEventListener('click', () => {
+        const current = state.organizePages[idx].rotation;
+        state.organizePages[idx].rotation = ((current + 90) % 360) as PageRotation;
+        renderGrid();
+      });
+
+      card.querySelector('[data-org-delete]')?.addEventListener('click', () => {
+        state.organizePages.splice(idx, 1);
+        renderGrid();
+      });
+
+      grid.appendChild(card);
+    });
+  };
+
+  document.getElementById('btn-organize-reset')?.addEventListener('click', () => {
+    if (totalPages > 0) {
+      state.organizePages = Array.from({ length: totalPages }, (_, i) => ({
+        pageIndex: i,
+        rotation: 0,
+      }));
+      renderGrid();
+    }
+  });
+
+  try {
+    const buffer = await readFileAsArrayBuffer(fileItem.file);
+    const pdfDoc = await loadPdf(buffer);
+    totalPages = pdfDoc.numPages;
+    fileItem.pageCount = totalPages;
+
+    thumbUrls = [];
+    for (let i = 1; i <= totalPages; i++) {
+      thumbUrls.push(await renderPageThumbnail(pdfDoc, i, 180));
+    }
+
+    if (state.organizePages.length === 0) {
+      state.organizePages = Array.from({ length: totalPages }, (_, i) => ({
+        pageIndex: i,
+        rotation: 0,
+      }));
+    }
+
+    renderGrid();
+  } catch (err: any) {
+    grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-600 dark:text-rose-400">Gagal memuat halaman PDF: ${escapeHtml(err?.message || 'Error tidak diketahui')}</div>`;
+  }
+}
+
+function bindPdfToImageControls(): void {
+  const formatSelect = document.getElementById('pdf-img-format') as HTMLSelectElement | null;
+  const scaleSelect = document.getElementById('pdf-img-scale') as HTMLSelectElement | null;
+
+  if (formatSelect) {
+    formatSelect.value = state.pdfToImageOptions.format;
+    formatSelect.addEventListener('change', () => {
+      state.pdfToImageOptions.format = formatSelect.value as 'jpeg' | 'png';
+    });
+  }
+  if (scaleSelect) {
+    scaleSelect.value = String(state.pdfToImageOptions.scale ?? 2);
+    scaleSelect.addEventListener('change', () => {
+      state.pdfToImageOptions.scale = parseFloat(scaleSelect.value);
+    });
+  }
+}
+
+function bindWatermarkControls(): void {
+  const textInput = document.getElementById('wm-text') as HTMLInputElement | null;
+  const colorSelect = document.getElementById('wm-color') as HTMLSelectElement | null;
+  const opacitySelect = document.getElementById('wm-opacity') as HTMLSelectElement | null;
+  const pageNumCheckbox = document.getElementById('wm-page-numbers') as HTMLInputElement | null;
+  const posSelect = document.getElementById('wm-page-pos') as HTMLSelectElement | null;
+  const formatSelect = document.getElementById('wm-page-format') as HTMLSelectElement | null;
+
+  if (textInput) {
+    textInput.value = state.watermarkOptions.text;
+    textInput.addEventListener('input', () => {
+      state.watermarkOptions.text = textInput.value;
+    });
+  }
+  if (colorSelect) {
+    colorSelect.value = state.watermarkOptions.color;
+    colorSelect.addEventListener('change', () => {
+      state.watermarkOptions.color = colorSelect.value as WatermarkOptions['color'];
+    });
+  }
+  if (opacitySelect) {
+    opacitySelect.value = String(state.watermarkOptions.opacity);
+    opacitySelect.addEventListener('change', () => {
+      state.watermarkOptions.opacity = parseFloat(opacitySelect.value);
+    });
+  }
+  if (pageNumCheckbox) {
+    pageNumCheckbox.checked = state.watermarkOptions.addPageNumbers;
+    pageNumCheckbox.addEventListener('change', () => {
+      state.watermarkOptions.addPageNumbers = pageNumCheckbox.checked;
+    });
+  }
+  if (posSelect) {
+    posSelect.value = state.watermarkOptions.pageNumberPosition;
+    posSelect.addEventListener('change', () => {
+      state.watermarkOptions.pageNumberPosition = posSelect.value as WatermarkOptions['pageNumberPosition'];
+    });
+  }
+  if (formatSelect) {
+    formatSelect.value = state.watermarkOptions.pageNumberFormat;
+    formatSelect.addEventListener('change', () => {
+      state.watermarkOptions.pageNumberFormat = formatSelect.value as WatermarkOptions['pageNumberFormat'];
+    });
   }
 }
 
@@ -628,7 +861,7 @@ async function bindSignControls(): Promise<void> {
   document.getElementById('sign-color-blue')?.addEventListener('click', () => setPenColor('#1d4ed8'));
   document.getElementById('sign-color-red')?.addEventListener('click', () => setPenColor('#dc2626'));
 
-  // Upload PNG Signature
+  // Upload PNG/JPG Signature
   const uploadPngInput = document.getElementById('sign-upload-png') as HTMLInputElement | null;
   uploadPngInput?.addEventListener('change', async () => {
     if (uploadPngInput.files && uploadPngInput.files[0]) {
@@ -639,8 +872,61 @@ async function bindSignControls(): Promise<void> {
         overlayImg.classList.remove('hidden');
       }
       hint?.classList.add('hidden');
-      showToast('Gambar tanda tangan PNG dimuat', 'success');
+      showToast('Gambar tanda tangan dimuat', 'success');
     }
+  });
+
+  // Multi-Placement Signature List
+  const renderSignPlacementsList = () => {
+    const listEl = document.getElementById('sign-placements-list');
+    if (!listEl) return;
+    if (state.signPlacements.length === 0) {
+      listEl.innerHTML =
+        '<p class="text-[11px] text-slate-500 dark:text-slate-300">Belum ada daftar multi-TTD. Anda tetap bisa langsung klik Terapkan untuk 1 tanda tangan di halaman aktif.</p>';
+      return;
+    }
+
+    listEl.innerHTML = state.signPlacements
+      .map(
+        (p, idx) => `
+      <div role="listitem" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs">
+        <span class="font-medium text-slate-700 dark:text-slate-200">TTD #${idx + 1} • Halaman ${p.pageIndex + 1}</span>
+        <button type="button" data-remove-sign="${idx}" aria-label="Hapus tanda tangan ${idx + 1}" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer min-h-[36px]">
+          Hapus
+        </button>
+      </div>
+    `
+      )
+      .join('');
+
+    listEl.querySelectorAll('[data-remove-sign]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const idx = parseInt((e.currentTarget as HTMLElement).dataset.removeSign || '-1', 10);
+        if (idx >= 0) {
+          state.signPlacements.splice(idx, 1);
+          renderSignPlacementsList();
+        }
+      });
+    });
+  };
+
+  renderSignPlacementsList();
+
+  document.getElementById('btn-add-sign-placement')?.addEventListener('click', () => {
+    if (!state.signatureDataUrl) {
+      showToast('Silakan goreskan tanda tangan atau upload gambar terlebih dahulu', 'error');
+      return;
+    }
+    state.signPlacements.push({
+      pageIndex: state.signTargetPage,
+      normX: state.signBoxNorm.x,
+      normY: state.signBoxNorm.y,
+      normWidth: state.signBoxNorm.w,
+      normHeight: state.signBoxNorm.h,
+      signatureDataUrl: state.signatureDataUrl,
+    });
+    renderSignPlacementsList();
+    showToast(`TTD ditambahkan ke Halaman ${state.signTargetPage + 1}`, 'success');
   });
 
   // Cache parsed PDFDocument for preview
@@ -917,6 +1203,16 @@ async function executeToolAction(): Promise<void> {
         break;
       }
 
+      case 'organize': {
+        const blob = await organizePdfPages(primaryFile, state.organizePages, updateProgress);
+        state.resultBlob = blob;
+        state.resultDetails = {
+          filename: `${baseName}-diatur.pdf`,
+          newSize: blob.size,
+        };
+        break;
+      }
+
       case 'compress': {
         const res = await compressPdf(primaryFile, { level: state.compressLevel }, updateProgress);
         state.resultBlob = res.blob;
@@ -924,6 +1220,28 @@ async function executeToolAction(): Promise<void> {
           filename: `${baseName}-terkompresi.pdf`,
           originalSize: res.originalSize,
           newSize: res.newSize,
+          keptOriginal: res.keptOriginal,
+        };
+        break;
+      }
+
+      case 'pdf-to-image': {
+        const res = await convertPdfToImages(primaryFile, state.pdfToImageOptions, updateProgress);
+        state.resultBlob = res.blob;
+        state.resultDetails = {
+          filename: res.filename,
+          newSize: res.blob.size,
+          pageCount: res.pageCount,
+        };
+        break;
+      }
+
+      case 'watermark': {
+        const blob = await applyWatermarkAndPageNumbers(primaryFile, state.watermarkOptions, updateProgress);
+        state.resultBlob = blob;
+        state.resultDetails = {
+          filename: `${baseName}-watermark.pdf`,
+          newSize: blob.size,
         };
         break;
       }
@@ -939,18 +1257,24 @@ async function executeToolAction(): Promise<void> {
       }
 
       case 'sign': {
-        if (!state.signatureDataUrl) {
-          throw new Error('Silakan goreskan tanda tangan atau upload file PNG terlebih dahulu');
+        let placements: SignaturePlacement[] = [];
+        if (state.signPlacements.length > 0) {
+          placements = state.signPlacements;
+        } else if (state.signatureDataUrl) {
+          placements = [
+            {
+              pageIndex: state.signTargetPage,
+              normX: state.signBoxNorm.x,
+              normY: state.signBoxNorm.y,
+              normWidth: state.signBoxNorm.w,
+              normHeight: state.signBoxNorm.h,
+              signatureDataUrl: state.signatureDataUrl,
+            },
+          ];
+        } else {
+          throw new Error('Silakan goreskan tanda tangan atau upload file PNG / JPG terlebih dahulu');
         }
-        const placement: SignaturePlacement = {
-          pageIndex: state.signTargetPage,
-          normX: state.signBoxNorm.x,
-          normY: state.signBoxNorm.y,
-          normWidth: state.signBoxNorm.w,
-          normHeight: state.signBoxNorm.h,
-          signatureDataUrl: state.signatureDataUrl,
-        };
-        const blob = await applySignatureToPdf(primaryFile, [placement]);
+        const blob = await applySignatureToPdf(primaryFile, placements);
         state.resultBlob = blob;
         state.resultDetails = {
           filename: `${baseName}-tertandatangani.pdf`,
@@ -1010,5 +1334,21 @@ async function executeToolAction(): Promise<void> {
   }
 }
 
+function initRouting(): void {
+  if (typeof window === 'undefined') return;
+  const initialId = parseToolIdFromHash(window.location.hash);
+  if (initialId) {
+    state.currentTool = TOOLS_LIST.find((t) => t.id === initialId) ?? null;
+  }
+  window.addEventListener('hashchange', () => {
+    const nextId = parseToolIdFromHash(window.location.hash);
+    if ((state.currentTool?.id ?? null) !== nextId) {
+      const nextTool = nextId ? (TOOLS_LIST.find((t) => t.id === nextId) ?? null) : null;
+      selectTool(nextTool, false);
+    }
+  });
+}
+
 // Initial Launch
+initRouting();
 renderApp();

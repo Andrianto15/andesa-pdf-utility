@@ -13,6 +13,7 @@ export function renderToolWorkspace(
     filename: string;
     originalSize?: number;
     newSize?: number;
+    keptOriginal?: boolean;
     markdownText?: string;
     pageCount?: number;
     wordCount?: number;
@@ -198,17 +199,23 @@ function renderSpecificToolControls(tool: ToolInfo, files: UploadedFileItem[]): 
       return renderMergeControls(files);
     case 'split':
       return renderSplitControls(files[0]);
+    case 'organize':
+      return renderOrganizeControls(files[0]);
     case 'compress':
       return renderCompressControls(files[0]);
     case 'jpg-to-pdf':
       return renderJpgToPdfControls(files);
+    case 'pdf-to-image':
+      return renderPdfToImageControls(files[0]);
+    case 'watermark':
+      return renderWatermarkControls(files[0]);
     case 'sign':
       return renderSignControls(files[0]);
     case 'pdf-to-markdown':
       return renderPdfToMarkdownControls(files[0]);
     case 'word-to-pdf':
     case 'pdf-to-word':
-      return renderStandardSingleFileControls(files[0]);
+      return renderHybridConversionControls(files[0]);
     default:
       return '';
   }
@@ -325,8 +332,17 @@ function renderCompressControls(file: UploadedFileItem): string {
 
       <div>
         <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">Pilih Level Kompresi</label>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs min-h-[44px]">
+            <input type="radio" name="compress-level" value="lossless" class="absolute top-4 right-4" />
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">Lossless</span>
+              <h5 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Teks Tetap Utuh</h5>
+              <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Optimasi struktur objek tanpa rasterize gambar; teks tetap bisa diseleksi.</p>
+            </div>
+          </label>
+
+          <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs min-h-[44px]">
             <input type="radio" name="compress-level" value="extreme" class="absolute top-4 right-4" />
             <div>
               <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Ekstrem</span>
@@ -335,7 +351,7 @@ function renderCompressControls(file: UploadedFileItem): string {
             </div>
           </label>
 
-          <label class="relative p-5 rounded-2xl border-2 border-steelblue-600 dark:border-steelblue-500 bg-steelblue-50/50 dark:bg-steelblue-950/40 cursor-pointer flex flex-col justify-between transition-all group shadow-sm">
+          <label class="relative p-5 rounded-2xl border-2 border-steelblue-600 dark:border-steelblue-500 bg-steelblue-50/50 dark:bg-steelblue-950/40 cursor-pointer flex flex-col justify-between transition-all group shadow-sm min-h-[44px]">
             <input type="radio" name="compress-level" value="recommended" checked class="absolute top-4 right-4" />
             <div>
               <span class="text-xs font-bold uppercase tracking-wider text-steelblue-700 dark:text-steelblue-300">Rekomendasi</span>
@@ -344,7 +360,7 @@ function renderCompressControls(file: UploadedFileItem): string {
             </div>
           </label>
 
-          <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs">
+          <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs min-h-[44px]">
             <input type="radio" name="compress-level" value="light" class="absolute top-4 right-4" />
             <div>
               <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Ringan</span>
@@ -481,8 +497,8 @@ function renderSignControls(file: UploadedFileItem): string {
             <div class="flex items-center justify-between mt-3">
               <button id="btn-clear-signature" class="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold cursor-pointer min-h-[44px] flex items-center">Bersihkan Goresan</button>
               <label class="text-xs text-steelblue-600 dark:text-steelblue-400 hover:text-steelblue-700 dark:hover:text-steelblue-300 font-semibold cursor-pointer min-h-[44px] flex items-center">
-                Upload PNG Transparan
-                <input type="file" id="sign-upload-png" class="hidden" accept="image/png" aria-label="Upload gambar tanda tangan format PNG" />
+                Upload PNG / JPG
+                <input type="file" id="sign-upload-png" class="hidden" accept="image/png,image/jpeg" aria-label="Upload gambar tanda tangan format PNG atau JPG" />
               </label>
             </div>
           </div>
@@ -522,6 +538,16 @@ function renderSignControls(file: UploadedFileItem): string {
             </div>
           </div>
           <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-2">Tarik kotak tanda tangan untuk memindahkan posisinya di atas halaman.</p>
+          <div class="w-full mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/60 space-y-3">
+            <button
+              type="button"
+              id="btn-add-sign-placement"
+              class="w-full px-4 py-2.5 rounded-xl bg-steelblue-50 dark:bg-steelblue-950/60 hover:bg-steelblue-100 dark:hover:bg-steelblue-900/60 text-steelblue-700 dark:text-steelblue-300 text-xs font-semibold border border-steelblue-200 dark:border-steelblue-800 transition-colors cursor-pointer min-h-[44px]"
+            >
+              + Tambah TTD ke Daftar (Multi-Halaman)
+            </button>
+            <div id="sign-placements-list" role="list" class="space-y-2"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -576,19 +602,188 @@ function renderPdfToMarkdownControls(file: UploadedFileItem): string {
   `;
 }
 
-function renderStandardSingleFileControls(file: UploadedFileItem): string {
+function renderPdfToImageControls(file: UploadedFileItem): string {
   return `
-    <div class="p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
-      <div class="flex items-center gap-4">
-        <div class="w-12 h-12 rounded-xl bg-steelblue-50 dark:bg-steelblue-950 text-steelblue-600 dark:text-steelblue-400 flex items-center justify-center shadow-xs">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    <div class="space-y-6">
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(file.file.name)}</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-300">${file.sizeFormatted} • ${file.pageCount || '?'} Halaman</p>
         </div>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 flex-shrink-0">Siap Ekspor</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">${escapeHtml(file.file.name)}</h4>
-          <p class="text-xs text-slate-500 dark:text-slate-300">${file.sizeFormatted} • Siap diproses</p>
+          <label for="pdf-img-format" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Format Gambar Output</label>
+          <div class="relative w-full">
+            <select id="pdf-img-format" class="w-full appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none cursor-pointer min-h-[44px] transition-colors">
+              <option value="jpeg" selected>JPG (Ukuran Ringan)</option>
+              <option value="png">PNG (Kualitas Tanpa Lossy)</option>
+            </select>
+            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="pdf-img-scale" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Resolusi Render</label>
+          <div class="relative w-full">
+            <select id="pdf-img-scale" class="w-full appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none cursor-pointer min-h-[44px] transition-colors">
+              <option value="1.5">Standar (1.5x)</option>
+              <option value="2" selected>Tinggi (2x, Rekomendasi)</option>
+              <option value="3">Sangat Tajam (3x)</option>
+            </select>
+            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
         </div>
       </div>
-      <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Siap</span>
+
+      <p class="text-xs text-slate-500 dark:text-slate-300">Dokumen 1 halaman langsung diunduh sebagai file gambar; dokumen multi-halaman dikemas otomatis dalam arsip ZIP.</p>
+    </div>
+  `;
+}
+
+function renderWatermarkControls(file: UploadedFileItem): string {
+  return `
+    <div class="space-y-6">
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(file.file.name)}</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-300">${file.sizeFormatted} • ${file.pageCount || '?'} Halaman</p>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex-shrink-0">Siap Diproses</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="sm:col-span-3">
+          <label for="wm-text" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Teks Watermark (opsional jika nomor halaman aktif)</label>
+          <input
+            type="text"
+            id="wm-text"
+            value="CONFIDENTIAL"
+            placeholder="Contoh: DRAFT, CONFIDENTIAL, ARSIP"
+            class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none min-h-[44px]"
+          />
+        </div>
+
+        <div>
+          <label for="wm-color" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Warna Teks</label>
+          <div class="relative w-full">
+            <select id="wm-color" class="w-full appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none cursor-pointer min-h-[44px] transition-colors">
+              <option value="gray" selected>Abu-abu</option>
+              <option value="red">Merah</option>
+              <option value="blue">Biru</option>
+              <option value="black">Hitam</option>
+            </select>
+            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="wm-opacity" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Transparansi</label>
+          <div class="relative w-full">
+            <select id="wm-opacity" class="w-full appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none cursor-pointer min-h-[44px] transition-colors">
+              <option value="0.15">Halus (15%)</option>
+              <option value="0.25" selected>Sedang (25%)</option>
+              <option value="0.4">Tegas (40%)</option>
+            </select>
+            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-end">
+          <label class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-steelblue-300 dark:hover:border-steelblue-500 cursor-pointer min-h-[44px] transition-colors">
+            <input type="checkbox" id="wm-page-numbers" class="rounded border-slate-300 dark:border-slate-600 text-steelblue-600 focus:ring-steelblue-500 cursor-pointer" />
+            <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Tambahkan Nomor Halaman</span>
+          </label>
+        </div>
+
+        <div>
+          <label for="wm-page-pos" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Posisi Nomor</label>
+          <div class="relative w-full">
+            <select id="wm-page-pos" class="w-full appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none cursor-pointer min-h-[44px] transition-colors">
+              <option value="bottom-center" selected>Bawah Tengah</option>
+              <option value="bottom-right">Bawah Kanan</option>
+              <option value="top-right">Atas Kanan</option>
+            </select>
+            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="wm-page-format" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Format Nomor Halaman</label>
+          <div class="relative w-full">
+            <select id="wm-page-format" class="w-full appearance-none pl-4 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 focus:outline-none cursor-pointer min-h-[44px] transition-colors">
+              <option value="hal-of-total" selected>Hal. 1 dari N</option>
+              <option value="of-total">1 / N</option>
+              <option value="number">1, 2, 3...</option>
+            </select>
+            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderOrganizeControls(file: UploadedFileItem): string {
+  return `
+    <div class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <div class="min-w-0">
+          <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(file.file.name)}</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-300">${file.sizeFormatted} • ${file.pageCount || '?'} Halaman</p>
+        </div>
+        <button
+          type="button"
+          id="btn-organize-reset"
+          class="px-4 py-2 rounded-xl bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-600 transition-colors cursor-pointer min-h-[44px] flex-shrink-0"
+        >
+          Reset Urutan & Rotasi
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-300">Gunakan tombol pada setiap halaman untuk menggeser urutan, memutar 90°, atau menghapus halaman sebelum menyimpan.</p>
+
+      <div id="organize-thumbnails-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[32rem] overflow-y-auto p-3 bg-slate-100 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+        <div class="col-span-full py-8 text-center text-xs text-slate-500 dark:text-slate-300 animate-pulse">Memuat thumbnail halaman...</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHybridConversionControls(file: UploadedFileItem): string {
+  return `
+    <div class="space-y-4">
+      <div class="p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-12 h-12 rounded-xl bg-steelblue-50 dark:bg-steelblue-950 text-steelblue-600 dark:text-steelblue-400 flex items-center justify-center shadow-xs flex-shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <div class="min-w-0">
+            <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(file.file.name)}</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-300">${file.sizeFormatted} • Siap diproses</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex-shrink-0">Siap</span>
+      </div>
+
+      <div id="conversion-engine-status" role="status" aria-live="polite" class="px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-500 flex-shrink-0"></span>
+        <span>Memeriksa status engine konversi...</span>
+      </div>
     </div>
   `;
 }
@@ -600,6 +795,7 @@ function renderResultView(
     filename: string;
     originalSize?: number;
     newSize?: number;
+    keptOriginal?: boolean;
     markdownText?: string;
     pageCount?: number;
     wordCount?: number;
@@ -621,16 +817,23 @@ function renderResultView(
       ${
         details?.originalSize && details?.newSize
           ? `
-        <div class="inline-flex items-center gap-4 sm:gap-6 px-5 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 mb-6 text-sm">
-          <div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-300 uppercase tracking-wider font-medium">Ukuran Awal</p>
-            <p class="font-bold text-slate-700 dark:text-slate-300">${formatBytes(details.originalSize)}</p>
+        <div class="inline-flex flex-col items-center gap-2 mb-6">
+          <div class="inline-flex items-center gap-4 sm:gap-6 px-5 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-sm">
+            <div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-300 uppercase tracking-wider font-medium">Ukuran Awal</p>
+              <p class="font-bold text-slate-700 dark:text-slate-300">${formatBytes(details.originalSize)}</p>
+            </div>
+            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            <div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-300 uppercase tracking-wider font-medium">Ukuran Baru</p>
+              <p class="font-bold text-emerald-600 dark:text-emerald-400">${formatBytes(details.newSize)}</p>
+            </div>
           </div>
-          <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-          <div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-300 uppercase tracking-wider font-medium">Ukuran Baru</p>
-            <p class="font-bold text-emerald-600 dark:text-emerald-400">${formatBytes(details.newSize)}</p>
-          </div>
+          ${
+            details.keptOriginal
+              ? `<p role="status" class="px-3.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-200">File asli dipertahankan karena hasil kompresi tidak lebih kecil dari ukuran awal.</p>`
+              : ''
+          }
         </div>
       `
           : ''

@@ -60,7 +60,10 @@ Aplikasi dibangun dengan stack **Vite + TypeScript + Tailwind CSS** menggunakan 
 - **Modul 6: Kompresi PDF** (Canvas downsampling & stream optimization dengan opsi level kualitas).
 - **Modul 7: Word (.docx) to PDF** (Parsing client-side via rendering canvas/DOM ke PDF).
 - **Modul 8: PDF to Word (.docx)** (Ekstrak teks terstruktur ke dokumen docx lokal).
-- **Dashboard UI**: Katalog alat modular, dark/light theme, drag-and-drop zone.
+- **Modul 9: PDF ke JPG / PNG** (Ekspor halaman PDF ke gambar JPG/PNG; langsung file gambar untuk 1 halaman, arsip ZIP untuk multi-halaman).
+- **Modul 10: Watermark & Nomor Halaman** (Bubuhkan teks watermark diagonal transparan dan penomoran halaman otomatis).
+- **Modul 11: Atur & Putar Halaman (Organize PDF)** (Ubah urutan, putar 90°/180°/270°, dan hapus halaman secara visual).
+- **Dashboard UI**: Katalog alat modular, hash routing (`#/tool`), dark/light theme, drag-and-drop zone.
 
 #### Out-of-Scope (Fase Lanjutan)
 
@@ -101,7 +104,8 @@ Aplikasi dibangun dengan stack **Vite + TypeScript + Tailwind CSS** menggunakan 
 - **Cerita**: Sebagai pengguna, saya ingin membubuhkan tanda tangan langsung ke dokumen PDF.
 - **Kriteria Penerimaan**:
   - Kanvas tanda tangan halus (mouse/touch support) dengan opsi hapus/reset.
-  - Alternatif upload file gambar tanda tangan transparan (PNG).
+  - Alternatif upload file gambar tanda tangan transparan (PNG) maupun gambar JPG/JPEG.
+  - Mendukung multi-tanda tangan lintas halaman dalam satu kali eksekusi (`signPlacements`).
   - Tanda tangan dapat di-drag, di-resize, dan diposisikan presisi di atas preview halaman PDF.
   - Tanda tangan di-render permanen (flattened) ke file PDF output.
 
@@ -121,7 +125,8 @@ Aplikasi dibangun dengan stack **Vite + TypeScript + Tailwind CSS** menggunakan 
 
 - **Cerita**: Sebagai pengguna, saya ingin memperkecil ukuran file PDF agar dapat diunggah ke portal lowongan atau email.
 - **Kriteria Penerimaan**:
-  - Preset kompresi: Ekstrem (kualitas gambar rendah), Sedang (rekomendasi), Ringan (kualitas tinggi).
+  - Preset kompresi: Lossless (optimasi objek `useObjectStreams: true` tanpa rasterize sehingga teks tetap bisa diseleksi), Ekstrem (kualitas gambar rendah), Sedang (rekomendasi), Ringan (kualitas tinggi).
+  - Guard ukuran file (`keptOriginal`): apabila ukuran hasil kompresi tidak lebih kecil dari file awal (`newSize >= originalSize`), sistem mempertahankan file asli dan menampilkan notifikasi jelas pada halaman hasil.
   - Menampilkan estimasi ukuran awal vs ukuran akhir.
   - Menggunakan Web Worker agar browser tidak mengalami freeze selama proses rendering canvas.
 
@@ -144,6 +149,36 @@ Aplikasi dibangun dengan stack **Vite + TypeScript + Tailwind CSS** menggunakan 
     - **Server Microservice Engine (Utama)**: Mengirimkan berkas PDF ke backend Node.js Express (`server/`) yang menjalankan LibreOffice Headless dengan filter import `writer_pdf_import` (`--headless --infilter=writer_pdf_import --convert-to docx`) dalam Docker container (`docker-compose.yml`) untuk rekonstruksi visual dokumen berpresisi tinggi (tabel, paragraf, font, dan format asli).
     - **Browser Client-Side Engine (Fallback Otomatis)**: Jika backend offline atau tidak terjangkau, aplikasi otomatis beralih ke ekstraksi teks lokal di browser menggunakan `pdfjs-dist` dan pembuatan berkas `.docx` melalui pustaka `docx`.
   - File `.docx` hasil konversi dapat diedit di Microsoft Word, Google Docs, dan LibreOffice Writer.
+
+#### US-09: PDF ke JPG / PNG
+
+- **Cerita**: Sebagai pengguna, saya ingin mengekspor halaman PDF menjadi gambar JPG atau PNG agar mudah dibagikan atau disisipkan ke presentasi.
+- **Kriteria Penerimaan**:
+  - Menerima file input `.pdf`.
+  - Opsi format output (`JPG` / `PNG`) dan resolusi render (`1.5x`, `2x`, `3x`).
+  - Dokumen 1 halaman langsung diunduh sebagai berkas gambar; dokumen multi-halaman dikemas otomatis dalam arsip `.zip`.
+
+#### US-10: Watermark & Nomor Halaman
+
+- **Cerita**: Sebagai pengguna, saya ingin menambahkan watermark teks diagonal dan nomor halaman ke dokumen PDF sebelum dibagikan.
+- **Kriteria Penerimaan**:
+  - Menerima file input `.pdf`.
+  - Mendukung teks watermark kustom (pilihan warna & transparansi) yang dirender diagonal tepat di tengah setiap halaman.
+  - Mendukung toggle nomor halaman otomatis dengan pilihan posisi (`Bawah Tengah`, `Bawah Kanan`, `Atas Kanan`) dan format (`Hal. 1 dari N`, `1 / N`, `1, 2, 3...`).
+  - Validasi menolak eksekusi apabila teks watermark kosong dan nomor halaman tidak diaktifkan.
+
+#### US-11: Atur & Putar Halaman (Organize PDF)
+
+- **Cerita**: Sebagai pengguna, saya ingin mengatur ulang urutan, memutar orientasi, dan menghapus halaman PDF tertentu secara visual sebelum menyimpan.
+- **Kriteria Penerimaan**:
+  - Menampilkan thumbnail semua halaman dengan tombol Geser Kiri, Geser Kanan, Putar 90°, dan Hapus (`min-h-[44px] min-w-[44px]`).
+  - Tombol Reset Urutan & Rotasi untuk mengembalikan dokumen ke susunan awal.
+  - Validasi menolak penyimpanan apabila seluruh halaman dihapus atau indeks di luar batas dokumen.
+
+#### Navigasi Hash Routing & Indikator Engine Hybrid
+
+- **Hash Routing (`src/utils/router.ts`)**: URL disinkronkan ke `#/<tool-id>` atau `#/` agar tombol Back/Forward browser dan bookmark alat berfungsi penuh.
+- **Indikator Engine Hybrid (`#conversion-engine-status`)**: Modul `word-to-pdf` dan `pdf-to-word` menampilkan status real-time apakah konversi memakai **Server Presisi (LibreOffice)** atau **Lokal Browser (Fallback Otomatis)**.
 
 ---
 
@@ -197,7 +232,8 @@ graph TD
 
 #### Memory Management & Runtime Performance Optimization
 
-- **Pelepasan Blob Object URL (`URL.revokeObjectURL`)**: Implementasi fungsi `revokeFilePreviews()` dan `clearUploadedFiles()` yang memanggil `URL.revokeObjectURL(url)` secara proaktif setiap kali berkas dihapus tunggal, berkas diganti, alat beralih, atau alur kerja di-reset untuk mengeliminasi memory leak pada sesi pemrosesan dokumen besar/banyak.
+- **Pelepasan Blob Object URL (`URL.revokeObjectURL`)**: Implementasi fungsi `revokeFilePreviews()` dan `clearUploadedFiles()` yang memanggil `URL.revokeObjectURL(url)` secara proaktif setiap kali berkas dihapus tunggal, berkas diganti, alat beralih, atau alur kerja di-reset untuk mengeliminasi memory leak pada sesi pemrosesan dokumen besar/banyak. Pembersihan `URL.revokeObjectURL` juga diterapkan pada helper `convertBlobToPngBuffer()` di `src/tools/jpgToPdf.ts`.
+- **Bundling Worker PDF.js Lokal (100% Offline)**: `src/utils/pdf.ts` membundel `pdfjs-dist/build/pdf.worker.min.mjs` secara lokal melalui `new URL(..., import.meta.url)` tanpa ketergantungan pada CDN `cdnjs.cloudflare.com` (termasuk penghapusan `cMapUrl` eksternal), sambil tetap menjaga `isEvalSupported: false`.
 - **Eliminasi DOM Thrashing pada Progress Tracker**: Pelacakan progres konversi/pemrosesan (`updateProgress`) memperbarui node DOM secara langsung (`#progress-text`, `#progress-percent`, `#progress-bar-fill`) tanpa membongkar ulang seluruh `app.innerHTML` via `renderApp()`. Ini menjaga stabilitas frame 60fps dan mencegah layout thrashing.
 - **Pointer Event Capture pada Signature Pad Canvas**: Menggantikan listener mouse dan touch terpisah di `window` dengan Pointer Events terpadu (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`) langsung di elemen `<canvas>` menggunakan `setPointerCapture(e.pointerId)`. Mencegah penumpukan listener global di window dan mendukung input stylus, mouse, dan touch secara terisolasi.
 - **Batasan Rekomendasi Ukuran File**: Hingga 50MB per file untuk menjaga stabilitas RAM browser mobile/desktop.

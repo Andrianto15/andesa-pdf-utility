@@ -2,13 +2,16 @@ import { PDFDocument } from 'pdf-lib';
 import { readFileAsArrayBuffer } from '../utils/format';
 import { loadPdf, renderPageToCanvas } from '../utils/pdf';
 
-export type CompressionLevel = 'extreme' | 'recommended' | 'light';
+export type CompressionLevel = 'extreme' | 'recommended' | 'light' | 'lossless';
 
 export interface CompressOptions {
   level: CompressionLevel;
 }
 
-const COMPRESSION_CONFIGS: Record<CompressionLevel, { scale: number; quality: number; label: string }> = {
+const COMPRESSION_CONFIGS: Record<
+  Exclude<CompressionLevel, 'lossless'>,
+  { scale: number; quality: number; label: string }
+> = {
   extreme: { scale: 1.0, quality: 0.45, label: 'Ekstrem (Ukuran Terkecil)' },
   recommended: { scale: 1.3, quality: 0.68, label: 'Rekomendasi (Kualitas Baik)' },
   light: { scale: 1.6, quality: 0.85, label: 'Ringan (Kualitas Tertinggi)' },
@@ -18,48 +21,74 @@ export async function compressPdf(
   file: File,
   options: CompressOptions,
   onProgress?: (current: number, total: number) => void
-): Promise<{ blob: Blob; originalSize: number; newSize: number; savingsPercent: number }> {
+): Promise<{
+  blob: Blob;
+  originalSize: number;
+  newSize: number;
+  savingsPercent: number;
+  keptOriginal: boolean;
+}> {
   const originalSize = file.size;
   const buffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await loadPdf(buffer);
-  const numPages = pdfDoc.numPages;
+  let pdfBytes: Uint8Array;
 
-  const config = COMPRESSION_CONFIGS[options.level];
-  const newPdfDoc = await PDFDocument.create();
+  if (options.level === 'lossless') {
+    onProgress?.(1, 2);
+    const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    pdfBytes = await doc.save({ useObjectStreams: true });
+    onProgress?.(2, 2);
+  } else {
+    const pdfDoc = await loadPdf(buffer);
+    const numPages = pdfDoc.numPages;
 
-  for (let i = 1; i <= numPages; i++) {
-    onProgress?.(i, numPages);
-    const { canvas } = await renderPageToCanvas(pdfDoc, i, config.scale);
+    const config = COMPRESSION_CONFIGS[options.level];
+    const newPdfDoc = await PDFDocument.create();
 
-    // Dapatkan JPEG blob terkompresi dari canvas
-    const jpegBlob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (b) => {
-          if (b) resolve(b);
-          else reject(new Error('Gagal kompresi halaman canvas'));
-        },
-        'image/jpeg',
-        config.quality
-      );
-    });
+    for (let i = 1; i <= numPages; i++) {
+      onProgress?.(i, numPages);
+      const { canvas } = await renderPageToCanvas(pdfDoc, i, config.scale);
 
-    const jpegBuffer = await jpegBlob.arrayBuffer();
-    const embeddedJpg = await newPdfDoc.embedJpg(jpegBuffer);
+      // Dapatkan JPEG blob terkompresi dari canvas
+      const jpegBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (b) => {
+            if (b) resolve(b);
+            else reject(new Error('Gagal kompresi halaman canvas'));
+          },
+          'image/jpeg',
+          config.quality
+        );
+      });
 
-    // Kembalikan ke rasio ukuran asli halaman dalam PDF poin (1 pt = 1/72 inch)
-    const originalPage = await pdfDoc.getPage(i);
-    const originalViewport = originalPage.getViewport({ scale: 1.0 });
+      const jpegBuffer = await jpegBlob.arrayBuffer();
+      const embeddedJpg = await newPdfDoc.embedJpg(jpegBuffer);
 
-    const page = newPdfDoc.addPage([originalViewport.width, originalViewport.height]);
-    page.drawImage(embeddedJpg, {
-      x: 0,
-      y: 0,
-      width: originalViewport.width,
-      height: originalViewport.height,
-    });
+      // Kembalikan ke rasio ukuran asli halaman dalam PDF poin (1 pt = 1/72 inch)
+      const originalPage = await pdfDoc.getPage(i);
+      const originalViewport = originalPage.getViewport({ scale: 1.0 });
+
+      const page = newPdfDoc.addPage([originalViewport.width, originalViewport.height]);
+      page.drawImage(embeddedJpg, {
+        x: 0,
+        y: 0,
+        width: originalViewport.width,
+        height: originalViewport.height,
+      });
+    }
+
+    pdfBytes = await newPdfDoc.save();
   }
 
-  const pdfBytes = await newPdfDoc.save();
+  if (pdfBytes.byteLength >= originalSize) {
+    return {
+      blob: new Blob([buffer], { type: 'application/pdf' }),
+      originalSize,
+      newSize: originalSize,
+      savingsPercent: 0,
+      keptOriginal: true,
+    };
+  }
+
   const newSize = pdfBytes.byteLength;
   const savingsPercent = Math.max(0, Math.round(((originalSize - newSize) / originalSize) * 100));
 
@@ -68,5 +97,6 @@ export async function compressPdf(
     originalSize,
     newSize,
     savingsPercent,
+    keptOriginal: false,
   };
 }
