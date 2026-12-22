@@ -1,8 +1,11 @@
 export type ToolId =
   | 'merge'
   | 'split'
+  | 'organize'
   | 'compress'
   | 'jpg-to-pdf'
+  | 'pdf-to-image'
+  | 'watermark'
   | 'sign'
   | 'pdf-to-markdown'
   | 'word-to-pdf'

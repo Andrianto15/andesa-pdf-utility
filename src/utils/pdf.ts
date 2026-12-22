@@ -18,16 +18,17 @@ if (typeof (Promise as any).try === 'undefined') {
   };
 }
 
-// Gunakan CDN worker di browser, atau default fake worker di lingkungan testing Node.js
+// Gunakan worker lokal yang dibundle Vite agar berjalan 100% offline
 if (typeof window !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    'pdfjs-dist/build/pdf.worker.min.mjs',
+    import.meta.url
+  ).toString();
 }
 
 export async function loadPdf(data: ArrayBuffer | Uint8Array) {
   const loadingTask = pdfjsLib.getDocument({
     data: new Uint8Array(data),
-    cMapUrl: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/cmaps/`,
-    cMapPacked: true,
     isEvalSupported: false,
   });
   return await loadingTask.promise;

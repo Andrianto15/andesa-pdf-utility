@@ -92,20 +92,35 @@ export async function convertImagesToPdf(
 
 function convertBlobToPngBuffer(file: File): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const revoke = () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        // Safe fallback if URL.revokeObjectURL is unsupported
+      }
+    };
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
       canvas.width = img.width;
       canvas.height = img.height;
       const ctx = canvas.getContext('2d');
-      if (!ctx) return reject(new Error('Canvas 2D unavailable'));
+      if (!ctx) {
+        revoke();
+        return reject(new Error('Canvas 2D unavailable'));
+      }
       ctx.drawImage(img, 0, 0);
+      revoke();
       canvas.toBlob((blob) => {
         if (!blob) return reject(new Error('Failed to create blob'));
         blob.arrayBuffer().then(resolve).catch(reject);
       }, 'image/png');
     };
-    img.onerror = () => reject(new Error('Gagal memuat gambar'));
-    img.src = URL.createObjectURL(file);
+    img.onerror = () => {
+      revoke();
+      reject(new Error('Gagal memuat gambar'));
+    };
+    img.src = objectUrl;
   });
 }
