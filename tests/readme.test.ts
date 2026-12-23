@@ -35,4 +35,23 @@ describe('README Verification', () => {
     expect(readmeContent).toMatch(/img\.shields\.io.*jest/i);
     expect(readmeContent).toMatch(/img\.shields\.io.*typescript/i);
   });
+
+  test('README.md should document latest v0.2.4 tools and features', () => {
+    const readmeContent = fs.readFileSync(readmePath, 'utf8');
+
+    expect(readmeContent).toContain('PDF ke JPG / PNG');
+    expect(readmeContent).toContain('Watermark');
+    expect(readmeContent).toContain('Atur & Putar Halaman');
+    expect(readmeContent.toLowerCase()).toContain('lossless');
+  });
+
+  test('README.md should document backend microservice setup and endpoints', () => {
+    const readmeContent = fs.readFileSync(readmePath, 'utf8');
+
+    expect(readmeContent).toContain('docker compose');
+    expect(readmeContent).toContain('cd server');
+    expect(readmeContent).toContain('/api/health');
+    expect(readmeContent).toContain('VITE_BACKEND_URL');
+    expect(readmeContent).toContain('3001');
+  });
 });
