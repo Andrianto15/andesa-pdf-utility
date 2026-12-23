@@ -8,6 +8,13 @@ import { renderHero } from './components/hero';
 import { renderToolGrid } from './components/toolGrid';
 import { renderToolWorkspace } from './components/toolWorkspace';
 import { renderFooter } from './components/footer';
+import { renderFeedbackModal, type FeedbackModalState } from './components/feedbackModal';
+import {
+  FEEDBACK_LIMITS,
+  submitFeedback,
+  validateFeedbackInput,
+  type FeedbackCategory,
+} from './utils/feedback';
 
 // Import tool handlers
 import { mergePdfs } from './tools/merge';
@@ -60,6 +67,7 @@ interface AppState {
     detectHeadings: boolean;
     includePageBreaks: boolean;
   };
+  feedback: FeedbackModalState;
 }
 
 const state: AppState = {
@@ -96,6 +104,17 @@ const state: AppState = {
     detectHeadings: true,
     includePageBreaks: true,
   },
+  feedback: {
+    isOpen: false,
+    category: 'bug',
+    message: '',
+    name: '',
+    email: '',
+    website: '',
+    isSubmitting: false,
+    fieldErrors: {},
+    submitError: null,
+  },
 };
 
 // Render Orchestrator
@@ -124,6 +143,7 @@ function renderApp(): void {
       }
     </main>
     ${renderFooter()}
+    ${renderFeedbackModal(state.feedback)}
   `;
 
   app.innerHTML = html;
@@ -195,6 +215,137 @@ function bindEvents(): void {
   if (state.currentTool) {
     bindWorkspaceEvents();
   }
+
+  bindFeedbackEvents();
+}
+
+function resetFeedbackForm(): void {
+  state.feedback = {
+    isOpen: false,
+    category: 'bug',
+    message: '',
+    name: '',
+    email: '',
+    website: '',
+    isSubmitting: false,
+    fieldErrors: {},
+    submitError: null,
+  };
+}
+
+function openFeedbackModal(): void {
+  state.feedback.isOpen = true;
+  state.feedback.submitError = null;
+  renderApp();
+  document.getElementById('feedback-message')?.focus();
+}
+
+function closeFeedbackModal(): void {
+  if (state.feedback.isSubmitting) return;
+  state.feedback.isOpen = false;
+  state.feedback.submitError = null;
+  renderApp();
+}
+
+function bindFeedbackEvents(): void {
+  document.getElementById('btn-open-feedback')?.addEventListener('click', openFeedbackModal);
+  document.getElementById('btn-open-feedback-footer')?.addEventListener('click', openFeedbackModal);
+
+  if (!state.feedback.isOpen) return;
+
+  document.getElementById('btn-close-feedback')?.addEventListener('click', closeFeedbackModal);
+  document.getElementById('btn-cancel-feedback')?.addEventListener('click', closeFeedbackModal);
+
+  const backdrop = document.getElementById('feedback-modal-backdrop');
+  backdrop?.addEventListener('click', (e) => {
+    if (e.target === backdrop) {
+      closeFeedbackModal();
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-feedback-category]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (state.feedback.isSubmitting) return;
+      const category = btn.dataset.feedbackCategory as FeedbackCategory | undefined;
+      if (category && category !== state.feedback.category) {
+        state.feedback.category = category;
+        delete state.feedback.fieldErrors.category;
+        renderApp();
+      }
+    });
+  });
+
+  const messageInput = document.getElementById('feedback-message') as HTMLTextAreaElement | null;
+  const charCount = document.getElementById('feedback-char-count');
+  messageInput?.addEventListener('input', () => {
+    state.feedback.message = messageInput.value;
+    if (charCount) {
+      charCount.textContent = `${messageInput.value.length}/${FEEDBACK_LIMITS.maxMessage}`;
+    }
+  });
+
+  const nameInput = document.getElementById('feedback-name') as HTMLInputElement | null;
+  nameInput?.addEventListener('input', () => {
+    state.feedback.name = nameInput.value;
+  });
+
+  const emailInput = document.getElementById('feedback-email') as HTMLInputElement | null;
+  emailInput?.addEventListener('input', () => {
+    state.feedback.email = emailInput.value;
+  });
+
+  const websiteInput = document.getElementById('feedback-website') as HTMLInputElement | null;
+  websiteInput?.addEventListener('input', () => {
+    state.feedback.website = websiteInput.value;
+  });
+
+  document.getElementById('feedback-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.feedback.isSubmitting) return;
+
+    const validation = validateFeedbackInput({
+      category: state.feedback.category,
+      message: state.feedback.message,
+      name: state.feedback.name,
+      email: state.feedback.email,
+      website: state.feedback.website,
+    });
+
+    if (!validation.valid) {
+      state.feedback.fieldErrors = validation.errors;
+      state.feedback.submitError = null;
+      renderApp();
+      return;
+    }
+
+    state.feedback.fieldErrors = {};
+    state.feedback.submitError = null;
+    state.feedback.isSubmitting = true;
+    renderApp();
+
+    const result = await submitFeedback({
+      category: state.feedback.category,
+      message: state.feedback.message.trim(),
+      name: state.feedback.name.trim(),
+      email: state.feedback.email.trim(),
+      website: state.feedback.website,
+      context: {
+        activeTool: state.currentTool?.id || 'home',
+        appVersion: '0.2.5',
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '-',
+      },
+    });
+
+    if (result.ok) {
+      resetFeedbackForm();
+      renderApp();
+      showToast(result.message || 'Terima kasih! Masukan Anda berhasil dikirim.', 'success');
+    } else {
+      state.feedback.isSubmitting = false;
+      state.feedback.submitError = result.error || 'Gagal mengirim masukan. Silakan coba lagi.';
+      renderApp();
+    }
+  });
 }
 
 function revokeFilePreviews(files: UploadedFileItem[]): void {
@@ -1345,6 +1496,11 @@ function initRouting(): void {
     if ((state.currentTool?.id ?? null) !== nextId) {
       const nextTool = nextId ? (TOOLS_LIST.find((t) => t.id === nextId) ?? null) : null;
       selectTool(nextTool, false);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.feedback.isOpen && !state.feedback.isSubmitting) {
+      closeFeedbackModal();
     }
   });
 }

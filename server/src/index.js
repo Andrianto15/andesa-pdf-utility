@@ -6,6 +6,10 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
+import {
+  createFeedbackHandler,
+  getSmtpConfig,
+} from './feedback.js';
 
 export function isValidDocxBuffer(buffer) {
   if (!buffer || buffer.length < 4) return false;
@@ -123,8 +127,11 @@ app.get('/api/health', async (_req, res) => {
     service: 'andesa-pdf-backend',
     engine: binary ? 'libreoffice' : 'unavailable',
     libreofficePath: binary,
+    feedbackConfigured: Boolean(getSmtpConfig()),
   });
 });
+
+app.post('/api/feedback', express.json({ limit: '16kb' }), createFeedbackHandler());
 
 app.post('/api/convert/word-to-pdf', upload.single('file'), async (req, res) => {
   if (!req.file) {

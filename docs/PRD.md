@@ -63,7 +63,7 @@ Aplikasi dibangun dengan stack **Vite + TypeScript + Tailwind CSS** menggunakan 
 - **Modul 9: PDF ke JPG / PNG** (Ekspor halaman PDF ke gambar JPG/PNG; langsung file gambar untuk 1 halaman, arsip ZIP untuk multi-halaman).
 - **Modul 10: Watermark & Nomor Halaman** (Bubuhkan teks watermark diagonal transparan dan penomoran halaman otomatis).
 - **Modul 11: Atur & Putar Halaman (Organize PDF)** (Ubah urutan, putar 90°/180°/270°, dan hapus halaman secara visual).
-- **Dashboard UI**: Katalog alat modular, hash routing (`#/tool`), dark/light theme, drag-and-drop zone.
+- **Dashboard UI**: Katalog alat modular, hash routing (`#/tool`), dark/light theme, drag-and-drop zone, dan modal form masukan pengguna (`Bug`, `Saran Fitur Baru`, `Enhancement`).
 
 #### Out-of-Scope (Fase Lanjutan)
 
@@ -525,3 +525,20 @@ graph TD
   - Menyediakan efek fokus interaktif `focus:ring-2 focus:ring-steelblue-500/20 focus:border-steelblue-600` yang seragam pada tema terang maupun gelap.
 - **Verifikasi Unit Test**:
   - Suite pengujian `tests/hardening.test.ts` memverifikasi keberadaan kelas `appearance-none`, padding kanan proporsional, serta penempatan ikon chevron pada seluruh kontrol select. Total 18 test suite (98 tests) lulus 100%.
+
+---
+
+### 25. Form Masukan Pengguna (Email via SMTP Backend)
+
+- **Cerita**: Sebagai pengguna, saya ingin mengirim masukan berupa laporan bug, saran fitur baru, atau enhancement tanpa meninggalkan tool PDF yang sedang dipakai agar pengembang dapat menerima masukan langsung melalui email.
+- **Kriteria Penerimaan**:
+  - Tombol akses "Masukan" tersedia di header (`#btn-open-feedback`) dan footer (`#btn-open-feedback-footer`) dengan target sentuh minimal `44x44px`.
+  - Modal mobile-first (`bottom-sheet` di mobile, dialog terpusat di desktop), mendukung tema terang dan gelap, serta dapat ditutup lewat tombol tutup, tombol batal, klik backdrop, atau tombol keyboard `Escape`.
+  - Field form: Kategori wajib (`Bug`, `Saran Fitur Baru`, `Enhancement`), Pesan wajib (10-2000 karakter dengan penghitung karakter langsung), Nama opsional (maksimal 100 karakter), Email opsional (maksimal 254 karakter, dipasang sebagai `Reply-To`), serta metadata konteks otomatis (`activeTool`, `appVersion`, `userAgent`).
+  - Status loading menonaktifkan input dan tombol kirim; jika terjadi error, pesan tampil di dalam modal tanpa menghapus ketikan pengguna.
+- **Backend & Keamanan (`POST /api/feedback`)**:
+  - Mengirim email plain text melalui `nodemailer` dengan konfigurasi environment variable `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (opsional), dan `FEEDBACK_TO_EMAIL` pada `docker-compose.yml`.
+  - Dilengkapi validasi whitelist kategori, panjang field, format email, pencegahan email header injection (menolak `\r`/`\n`), sanitasi metadata konteks, proteksi honeypot (`website`), pembatasan payload JSON `16kb`, dan rate limiting in-memory per IP (maksimal 5 request per 15 menit).
+  - Mengembalikan status `503` yang rapi bila variabel SMTP belum dikonfigurasi, `429` saat melewati batas kirim, dan `502` bila pengiriman SMTP gagal.
+- **Verifikasi Unit Test**:
+  - Suite pengujian `tests/feedback.test.ts` menguji validasi frontend, pengiriman `submitFeedback`, aksesibilitas dan markup komponen modal/header/footer, validasi backend, honeypot, rate limiter, format email plain text, dan handler `POST /api/feedback`.

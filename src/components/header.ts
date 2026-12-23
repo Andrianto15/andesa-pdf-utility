@@ -21,12 +21,24 @@ export function renderHeader(): string {
           </div>
         </a>
 
-        <div class="flex items-center gap-2 sm:gap-3">
-          <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-xs">
+        <div class="flex items-center gap-1.5 sm:gap-3">
+          <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-xs">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span class="hidden sm:inline">Tanpa Batas & Free</span>
-            <span class="sm:hidden">Free</span>
+            <span>Tanpa Batas & Free</span>
           </div>
+
+          <button
+            type="button"
+            id="btn-open-feedback"
+            aria-label="Kirim masukan"
+            title="Kirim Masukan"
+            class="px-2.5 sm:px-3 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steelblue-500"
+          >
+            <svg class="w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span class="hidden md:inline">Masukan</span>
+          </button>
 
           <button
             type="button"

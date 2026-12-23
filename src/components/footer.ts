@@ -27,7 +27,16 @@ export function renderFooter(): string {
 
         <div class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px] dark:text-slate-300 text-center sm:text-left">
           <p>&copy; 2026 Andrianto Nur Iskandar. All rights reserved.</p>
-          <p>Dilisensikan di bawah <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer" class="underline hover:text-slate-800 dark:hover:text-slate-200 transition-colors">MIT License</a>.</p>
+          <div class="flex flex-wrap items-center justify-center gap-4">
+            <button
+              type="button"
+              id="btn-open-feedback-footer"
+              class="min-h-[44px] px-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 underline underline-offset-2 font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steelblue-500 rounded-lg"
+            >
+              Kirim Masukan
+            </button>
+            <p>Dilisensikan di bawah <a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer" class="underline hover:text-slate-800 dark:hover:text-slate-200 transition-colors">MIT License</a>.</p>
+          </div>
         </div>
       </div>
     </footer>
