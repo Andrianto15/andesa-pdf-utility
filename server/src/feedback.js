@@ -133,9 +133,24 @@ export function validateFeedbackPayload(body) {
 export function createRateLimiter({ windowMs = 15 * 60 * 1000, maxRequests = 5 } = {}) {
   const hits = new Map();
 
+  function pruneExpired(windowStart) {
+    for (const [entryKey, timestamps] of hits.entries()) {
+      const active = timestamps.filter((ts) => ts > windowStart);
+      if (active.length === 0) {
+        hits.delete(entryKey);
+      } else if (active.length !== timestamps.length) {
+        hits.set(entryKey, active);
+      }
+    }
+  }
+
   function check(ip, now = Date.now()) {
     const key = ip || 'unknown';
     const windowStart = now - windowMs;
+    if (hits.size > 100) {
+      pruneExpired(windowStart);
+    }
+
     const recent = (hits.get(key) || []).filter((ts) => ts > windowStart);
 
     if (recent.length >= maxRequests) {
@@ -154,7 +169,7 @@ export function createRateLimiter({ windowMs = 15 * 60 * 1000, maxRequests = 5 }
     hits.clear();
   }
 
-  return { check, reset };
+  return { check, reset, size: () => hits.size };
 }
 
 export function getSmtpConfig(env = process.env) {
@@ -216,10 +231,6 @@ export function formatFeedbackEmail(data, config, now = new Date()) {
 }
 
 export function getClientIp(req) {
-  const forwarded = req.headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim();
-  }
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 

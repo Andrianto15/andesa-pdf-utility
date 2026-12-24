@@ -34,9 +34,10 @@ describe('Performance Optimization Verification', () => {
     expect(processingHtml).toContain('20%');
   });
 
-  test('main.ts should contain object URL revocation and pointer event capture without window listeners', () => {
-    const mainTsPath = path.resolve(rootDir, 'src/main.ts');
-    const mainTs = fs.readFileSync(mainTsPath, 'utf8');
+  test('main.ts and controllers should contain object URL revocation and pointer event capture without window listeners', () => {
+    const mainTs = fs.readFileSync(path.resolve(rootDir, 'src/main.ts'), 'utf8');
+    const signCtrl = fs.readFileSync(path.resolve(rootDir, 'src/controllers/signController.ts'), 'utf8');
+    const toolRunner = fs.readFileSync(path.resolve(rootDir, 'src/controllers/toolRunner.ts'), 'utf8');
 
     // Object URL revocation helpers
     expect(mainTs).toContain('revokeFilePreviews');
@@ -45,16 +46,16 @@ describe('Performance Optimization Verification', () => {
     expect(mainTs).toContain('URL.revokeObjectURL(item.previewUrl)');
 
     // Pointer events on canvas instead of window listeners
-    expect(mainTs).toContain("canvas.addEventListener('pointerdown'");
-    expect(mainTs).toContain("canvas.addEventListener('pointermove'");
-    expect(mainTs).toContain("canvas.addEventListener('pointerup'");
-    expect(mainTs).toContain('canvas.setPointerCapture(e.pointerId)');
-    expect(mainTs).not.toContain("window.addEventListener('mousemove'");
-    expect(mainTs).not.toContain("window.addEventListener('mouseup'");
+    expect(signCtrl).toContain("canvas.addEventListener('pointerdown'");
+    expect(signCtrl).toContain("canvas.addEventListener('pointermove'");
+    expect(signCtrl).toContain("canvas.addEventListener('pointerup'");
+    expect(signCtrl).toContain('canvas.setPointerCapture(e.pointerId)');
+    expect(signCtrl).not.toContain("window.addEventListener('mousemove'");
+    expect(signCtrl).not.toContain("window.addEventListener('mouseup'");
 
     // Direct DOM progress updates
-    expect(mainTs).toContain("document.getElementById('progress-text')");
-    expect(mainTs).toContain("document.getElementById('progress-percent')");
-    expect(mainTs).toContain("document.getElementById('progress-bar-fill')");
+    expect(toolRunner).toContain("document.getElementById('progress-text')");
+    expect(toolRunner).toContain("document.getElementById('progress-percent')");
+    expect(toolRunner).toContain("document.getElementById('progress-bar-fill')");
   });
 });

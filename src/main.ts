@@ -1,75 +1,31 @@
 import './style.css';
 import { TOOLS_LIST } from './tools';
 import type { ToolCategory, ToolId, ToolInfo, UploadedFileItem } from './types';
-import { formatBytes, downloadBlob, readFileAsDataURL, showToast, readFileAsArrayBuffer, escapeHtml } from './utils/format';
-import { loadPdf, renderPageThumbnail, renderPageToCanvas } from './utils/pdf';
+import {
+  formatBytes,
+  downloadBlob,
+  showToast,
+  readFileAsArrayBuffer,
+  escapeHtml,
+} from './utils/format';
+import { loadPdf, renderPageThumbnail } from './utils/pdf';
 import { renderHeader } from './components/header';
 import { renderHero } from './components/hero';
 import { renderToolGrid } from './components/toolGrid';
 import { renderToolWorkspace } from './components/toolWorkspace';
 import { renderFooter } from './components/footer';
-import { renderFeedbackModal, type FeedbackModalState } from './components/feedbackModal';
-import {
-  FEEDBACK_LIMITS,
-  getDefaultSubjectForCategory,
-  submitFeedback,
-  validateFeedbackInput,
-  type FeedbackCategory,
-} from './utils/feedback';
-
-// Import tool handlers
-import { mergePdfs } from './tools/merge';
-import { splitPdf, parsePageRangeString } from './tools/split';
-import { convertImagesToPdf, type ImageToPdfOptions } from './tools/jpgToPdf';
-import { applySignatureToPdf, type SignaturePlacement } from './tools/sign';
-import { convertPdfToMarkdown } from './tools/pdfToMarkdown';
-import { compressPdf, type CompressionLevel } from './tools/compress';
-import { convertWordToPdf, checkBackendHealth } from './tools/wordToPdf';
-import { convertPdfToWord } from './tools/pdfToWord';
-import { convertPdfToImages, type PdfToImageOptions } from './tools/pdfToImage';
-import { applyWatermarkAndPageNumbers, type WatermarkOptions } from './tools/watermark';
-import { organizePdfPages, type PageOperation, type PageRotation } from './tools/organize';
+import { renderFeedbackModal } from './components/feedbackModal';
+import { getDefaultSubjectForCategory } from './utils/feedback';
+import { parsePageRangeString } from './tools/split';
+import type { CompressionLevel } from './tools/compress';
+import { checkBackendHealth } from './tools/wordToPdf';
+import type { WatermarkOptions } from './tools/watermark';
+import type { PageRotation } from './tools/organize';
 import { parseToolIdFromHash, formatToolHash } from './utils/router';
-
-// Application State
-interface AppState {
-  currentTool: ToolInfo | null;
-  activeCategory: ToolCategory;
-  files: UploadedFileItem[];
-  isProcessing: boolean;
-  progressText: string;
-  progressPercent: number;
-  resultBlob: Blob | null;
-  resultDetails?: {
-    filename: string;
-    originalSize?: number;
-    newSize?: number;
-    keptOriginal?: boolean;
-    markdownText?: string;
-    pageCount?: number;
-    wordCount?: number;
-    charCount?: number;
-  };
-  // Tool-specific sub-states
-  splitSelectedPages: Set<number>;
-  splitMode: 'single' | 'zip';
-  organizePages: PageOperation[];
-  compressLevel: CompressionLevel;
-  jpgOptions: ImageToPdfOptions;
-  pdfToImageOptions: PdfToImageOptions;
-  watermarkOptions: WatermarkOptions;
-  signTargetPage: number;
-  signPenColor: string;
-  signBoxNorm: { x: number; y: number; w: number; h: number };
-  signatureDataUrl: string | null;
-  signPlacements: SignaturePlacement[];
-  markdownOptions: {
-    smartParagraphs: boolean;
-    detectHeadings: boolean;
-    includePageBreaks: boolean;
-  };
-  feedback: FeedbackModalState;
-}
+import { DEFAULT_SIGN_BOX_NORM, type AppState } from './controllers/types';
+import { bindFeedbackEvents, closeFeedbackModal } from './controllers/feedbackController';
+import { bindSignControls } from './controllers/signController';
+import { executeToolAction } from './controllers/toolRunner';
 
 const state: AppState = {
   currentTool: null,
@@ -97,7 +53,7 @@ const state: AppState = {
   },
   signTargetPage: 0,
   signPenColor: '#000000',
-  signBoxNorm: { x: 0.1, y: 0.7, w: 0.3, h: 0.15 },
+  signBoxNorm: { ...DEFAULT_SIGN_BOX_NORM },
   signatureDataUrl: null,
   signPlacements: [],
   markdownOptions: {
@@ -119,12 +75,11 @@ const state: AppState = {
   },
 };
 
-// Render Orchestrator
 function renderApp(): void {
   const app = document.getElementById('app');
   if (!app) return;
 
-  const html = `
+  app.innerHTML = `
     ${renderHeader()}
     <main class="flex-grow">
       ${
@@ -148,13 +103,10 @@ function renderApp(): void {
     ${renderFeedbackModal(state.feedback)}
   `;
 
-  app.innerHTML = html;
   bindEvents();
 }
 
-// Event Bindings
 function bindEvents(): void {
-  // Navigation Logo & Home Button
   document.getElementById('nav-logo')?.addEventListener('click', (e) => {
     e.preventDefault();
     selectTool(null);
@@ -164,7 +116,6 @@ function bindEvents(): void {
     selectTool(null);
   });
 
-  // Theme Toggle Button
   document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
     const isDark = document.documentElement.classList.contains('dark');
     if (isDark) {
@@ -179,7 +130,6 @@ function bindEvents(): void {
     renderApp();
   });
 
-  // Category Tabs
   document.querySelectorAll('.category-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
@@ -191,7 +141,6 @@ function bindEvents(): void {
     });
   });
 
-  // Tool Card Click Activation (native <button> handles Enter/Space natively)
   document.querySelectorAll('.tool-card').forEach((card) => {
     card.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
@@ -207,147 +156,7 @@ function bindEvents(): void {
     bindWorkspaceEvents();
   }
 
-  bindFeedbackEvents();
-}
-
-function resetFeedbackForm(): void {
-  state.feedback = {
-    isOpen: false,
-    category: 'bug',
-    subject: getDefaultSubjectForCategory('bug'),
-    message: '',
-    name: '',
-    email: '',
-    website: '',
-    isSubmitting: false,
-    fieldErrors: {},
-    submitError: null,
-  };
-}
-
-function openFeedbackModal(): void {
-  state.feedback.isOpen = true;
-  state.feedback.submitError = null;
-  renderApp();
-  document.getElementById('feedback-message')?.focus();
-}
-
-function closeFeedbackModal(): void {
-  if (state.feedback.isSubmitting) return;
-  state.feedback.isOpen = false;
-  state.feedback.submitError = null;
-  renderApp();
-}
-
-function bindFeedbackEvents(): void {
-  document.getElementById('btn-open-feedback')?.addEventListener('click', openFeedbackModal);
-  document.getElementById('btn-open-feedback-footer')?.addEventListener('click', openFeedbackModal);
-
-  if (!state.feedback.isOpen) return;
-
-  document.getElementById('btn-close-feedback')?.addEventListener('click', closeFeedbackModal);
-  document.getElementById('btn-cancel-feedback')?.addEventListener('click', closeFeedbackModal);
-
-  const backdrop = document.getElementById('feedback-modal-backdrop');
-  backdrop?.addEventListener('click', (e) => {
-    if (e.target === backdrop) {
-      closeFeedbackModal();
-    }
-  });
-
-  document.querySelectorAll<HTMLButtonElement>('[data-feedback-category]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.feedback.isSubmitting) return;
-      const category = btn.dataset.feedbackCategory as FeedbackCategory | undefined;
-      if (category && category !== state.feedback.category) {
-        state.feedback.category = category;
-        state.feedback.subject = getDefaultSubjectForCategory(category);
-        delete state.feedback.fieldErrors.category;
-        delete state.feedback.fieldErrors.subject;
-        renderApp();
-      }
-    });
-  });
-
-  const subjectSelect = document.getElementById('feedback-subject') as HTMLSelectElement | null;
-  subjectSelect?.addEventListener('change', () => {
-    state.feedback.subject = subjectSelect.value;
-    delete state.feedback.fieldErrors.subject;
-  });
-
-  const messageInput = document.getElementById('feedback-message') as HTMLTextAreaElement | null;
-  const charCount = document.getElementById('feedback-char-count');
-  messageInput?.addEventListener('input', () => {
-    state.feedback.message = messageInput.value;
-    if (charCount) {
-      charCount.textContent = `${messageInput.value.length}/${FEEDBACK_LIMITS.maxMessage}`;
-    }
-  });
-
-  const nameInput = document.getElementById('feedback-name') as HTMLInputElement | null;
-  nameInput?.addEventListener('input', () => {
-    state.feedback.name = nameInput.value;
-  });
-
-  const emailInput = document.getElementById('feedback-email') as HTMLInputElement | null;
-  emailInput?.addEventListener('input', () => {
-    state.feedback.email = emailInput.value;
-  });
-
-  const websiteInput = document.getElementById('feedback-website') as HTMLInputElement | null;
-  websiteInput?.addEventListener('input', () => {
-    state.feedback.website = websiteInput.value;
-  });
-
-  document.getElementById('feedback-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (state.feedback.isSubmitting) return;
-
-    const validation = validateFeedbackInput({
-      category: state.feedback.category,
-      subject: state.feedback.subject,
-      message: state.feedback.message,
-      name: state.feedback.name,
-      email: state.feedback.email,
-      website: state.feedback.website,
-    });
-
-    if (!validation.valid) {
-      state.feedback.fieldErrors = validation.errors;
-      state.feedback.submitError = null;
-      renderApp();
-      return;
-    }
-
-    state.feedback.fieldErrors = {};
-    state.feedback.submitError = null;
-    state.feedback.isSubmitting = true;
-    renderApp();
-
-    const result = await submitFeedback({
-      category: state.feedback.category,
-      subject: state.feedback.subject.trim(),
-      message: state.feedback.message.trim(),
-      name: state.feedback.name.trim(),
-      email: state.feedback.email.trim(),
-      website: state.feedback.website,
-      context: {
-        activeTool: state.currentTool?.id || 'home',
-        appVersion: '0.2.6',
-        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '-',
-      },
-    });
-
-    if (result.ok) {
-      resetFeedbackForm();
-      renderApp();
-      showToast(result.message || 'Terima kasih! Masukan Anda berhasil dikirim.', 'success');
-    } else {
-      state.feedback.isSubmitting = false;
-      state.feedback.submitError = result.error || 'Gagal mengirim masukan. Silakan coba lagi.';
-      renderApp();
-    }
-  });
+  bindFeedbackEvents(state, renderApp);
 }
 
 function revokeFilePreviews(files: UploadedFileItem[]): void {
@@ -376,6 +185,13 @@ function removeUploadedFile(id: string | undefined): void {
   }
 }
 
+function resetSignState(): void {
+  state.signTargetPage = 0;
+  state.signBoxNorm = { ...DEFAULT_SIGN_BOX_NORM };
+  state.signatureDataUrl = null;
+  state.signPlacements = [];
+}
+
 function selectTool(tool: ToolInfo | null, syncHash = true): void {
   clearUploadedFiles();
   state.currentTool = tool;
@@ -386,8 +202,7 @@ function selectTool(tool: ToolInfo | null, syncHash = true): void {
   state.resultDetails = undefined;
   state.splitSelectedPages = new Set([0]);
   state.organizePages = [];
-  state.signatureDataUrl = null;
-  state.signPlacements = [];
+  resetSignState();
   if (syncHash && typeof window !== 'undefined') {
     const targetHash = formatToolHash(tool?.id ?? null);
     if (window.location.hash !== targetHash) {
@@ -402,7 +217,6 @@ function bindWorkspaceEvents(): void {
   const tool = state.currentTool;
   if (!tool) return;
 
-  // File Upload Handlers (Dropzone & Browse)
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('file-input') as HTMLInputElement | null;
   const btnBrowse = document.getElementById('btn-browse');
@@ -446,20 +260,20 @@ function bindWorkspaceEvents(): void {
 
   btnClearFiles?.addEventListener('click', () => {
     clearUploadedFiles();
+    resetSignState();
     renderApp();
   });
 
   btnResetAll?.addEventListener('click', () => {
     clearUploadedFiles();
+    resetSignState();
     renderApp();
   });
 
-  // Action Run Button
   document.getElementById('btn-process-action')?.addEventListener('click', () => {
-    executeToolAction();
+    executeToolAction(state, renderApp);
   });
 
-  // Result View Buttons
   document.getElementById('btn-download-result')?.addEventListener('click', () => {
     if (state.resultBlob && state.resultDetails) {
       downloadBlob(state.resultBlob, state.resultDetails.filename);
@@ -478,30 +292,42 @@ function bindWorkspaceEvents(): void {
     state.resultBlob = null;
     state.resultDetails = undefined;
     clearUploadedFiles();
+    resetSignState();
     renderApp();
   });
 
-  // Specific Tool Controls
-  if (tool.id === 'merge') {
-    bindMergeControls();
-  } else if (tool.id === 'split') {
-    bindSplitControls();
-  } else if (tool.id === 'organize') {
-    bindOrganizeControls();
-  } else if (tool.id === 'compress') {
-    bindCompressControls();
-  } else if (tool.id === 'jpg-to-pdf') {
-    bindJpgToPdfControls();
-  } else if (tool.id === 'pdf-to-image') {
-    bindPdfToImageControls();
-  } else if (tool.id === 'watermark') {
-    bindWatermarkControls();
-  } else if (tool.id === 'sign') {
-    bindSignControls();
-  } else if (tool.id === 'pdf-to-markdown') {
-    bindPdfToMarkdownControls();
-  } else if (tool.id === 'word-to-pdf' || tool.id === 'pdf-to-word') {
-    updateConversionEngineStatus();
+  switch (tool.id) {
+    case 'merge':
+      bindMergeControls();
+      break;
+    case 'split':
+      bindSplitControls();
+      break;
+    case 'organize':
+      bindOrganizeControls();
+      break;
+    case 'compress':
+      bindCompressControls();
+      break;
+    case 'jpg-to-pdf':
+      bindJpgToPdfControls();
+      break;
+    case 'pdf-to-image':
+      bindPdfToImageControls();
+      break;
+    case 'watermark':
+      bindWatermarkControls();
+      break;
+    case 'sign':
+      bindSignControls(state);
+      break;
+    case 'pdf-to-markdown':
+      bindPdfToMarkdownControls();
+      break;
+    case 'word-to-pdf':
+    case 'pdf-to-word':
+      updateConversionEngineStatus();
+      break;
   }
 }
 
@@ -615,14 +441,17 @@ async function bindOrganizeControls(): Promise<void> {
   try {
     const buffer = await readFileAsArrayBuffer(fileItem.file);
     const pdfDoc = await loadPdf(buffer);
+    if (!document.body.contains(grid)) return;
     totalPages = pdfDoc.numPages;
     fileItem.pageCount = totalPages;
 
     thumbUrls = [];
     for (let i = 1; i <= totalPages; i++) {
+      if (!document.body.contains(grid)) return;
       thumbUrls.push(await renderPageThumbnail(pdfDoc, i, 180));
     }
 
+    if (!document.body.contains(grid)) return;
     if (state.organizePages.length === 0) {
       state.organizePages = Array.from({ length: totalPages }, (_, i) => ({
         pageIndex: i,
@@ -631,8 +460,10 @@ async function bindOrganizeControls(): Promise<void> {
     }
 
     renderGrid();
-  } catch (err: any) {
-    grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-600 dark:text-rose-400">Gagal memuat halaman PDF: ${escapeHtml(err?.message || 'Error tidak diketahui')}</div>`;
+  } catch (err: unknown) {
+    if (!document.body.contains(grid)) return;
+    const msg = err instanceof Error ? err.message : 'Error tidak diketahui';
+    grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-600 dark:text-rose-400">Gagal memuat halaman PDF: ${escapeHtml(msg)}</div>`;
   }
 }
 
@@ -711,14 +542,12 @@ function bindPdfToMarkdownControls(): void {
       state.markdownOptions.smartParagraphs = smartParagraphsEl.checked;
     });
   }
-
   if (headingsEl) {
     headingsEl.checked = state.markdownOptions.detectHeadings;
     headingsEl.addEventListener('change', () => {
       state.markdownOptions.detectHeadings = headingsEl.checked;
     });
   }
-
   if (pageBreaksEl) {
     pageBreaksEl.checked = state.markdownOptions.includePageBreaks;
     pageBreaksEl.addEventListener('change', () => {
@@ -727,7 +556,6 @@ function bindPdfToMarkdownControls(): void {
   }
 }
 
-// Merge Handlers
 function bindMergeControls(): void {
   document.querySelectorAll('[data-move-up]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -764,7 +592,6 @@ function bindMergeControls(): void {
   });
 }
 
-// Split Handlers
 async function bindSplitControls(): Promise<void> {
   const fileItem = state.files[0];
   if (!fileItem) return;
@@ -796,59 +623,64 @@ async function bindSplitControls(): Promise<void> {
     updateSplitThumbnailCheckboxes();
   });
 
-  // Render Thumbnails in Background
   const grid = document.getElementById('split-thumbnails-grid');
-  if (grid) {
-    try {
-      const buffer = await readFileAsArrayBuffer(fileItem.file);
-      const pdfDoc = await loadPdf(buffer);
-      const numPages = pdfDoc.numPages;
-      fileItem.pageCount = numPages;
+  if (!grid) return;
 
-      grid.innerHTML = '';
-      for (let i = 1; i <= numPages; i++) {
-        const pageIdx = i - 1;
-        const thumbUrl = await renderPageThumbnail(pdfDoc, i, 160);
-        const card = document.createElement('button');
-        const isChecked = state.splitSelectedPages.has(pageIdx);
+  try {
+    const buffer = await readFileAsArrayBuffer(fileItem.file);
+    const pdfDoc = await loadPdf(buffer);
+    if (!document.body.contains(grid)) return;
+    const numPages = pdfDoc.numPages;
+    fileItem.pageCount = numPages;
 
-        card.type = 'button';
-        card.setAttribute('aria-pressed', String(isChecked));
-        card.setAttribute('aria-label', `Pilih halaman ${i}`);
-        card.className = `split-thumb-card relative rounded-xl border p-1 cursor-pointer transition-all text-left w-full focus-visible:ring-2 focus-visible:ring-steelblue-500 focus:outline-none ${
-          isChecked
-            ? 'border-steelblue-600 dark:border-steelblue-400 bg-steelblue-50 dark:bg-steelblue-950/60 shadow-xs'
-            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
-        }`;
-        card.dataset.pageIndex = `${pageIdx}`;
-        card.innerHTML = `
-          <img src="${thumbUrl}" alt="Thumbnail halaman ${i}" class="w-full rounded-lg object-contain bg-white" />
-          <div class="flex items-center justify-between mt-1 px-1 text-[11px]">
-            <span class="font-bold text-slate-900 dark:text-slate-100">Hal. ${i}</span>
-            <input type="checkbox" tabindex="-1" aria-hidden="true" ${isChecked ? 'checked' : ''} class="thumb-checkbox pointer-events-none" />
-          </div>
-        `;
+    grid.innerHTML = '';
+    for (let i = 1; i <= numPages; i++) {
+      if (!document.body.contains(grid)) return;
+      const pageIdx = i - 1;
+      const thumbUrl = await renderPageThumbnail(pdfDoc, i, 160);
+      if (!document.body.contains(grid)) return;
 
-        card.addEventListener('click', () => {
-          if (state.splitSelectedPages.has(pageIdx)) {
-            state.splitSelectedPages.delete(pageIdx);
-          } else {
-            state.splitSelectedPages.add(pageIdx);
-          }
-          if (rangeInput) {
-            rangeInput.value = Array.from(state.splitSelectedPages)
-              .sort((a, b) => a - b)
-              .map((p) => p + 1)
-              .join(', ');
-          }
-          updateSplitThumbnailCheckboxes();
-        });
+      const card = document.createElement('button');
+      const isChecked = state.splitSelectedPages.has(pageIdx);
 
-        grid.appendChild(card);
-      }
-    } catch (err: any) {
-      grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-700 dark:text-rose-400">Gagal render thumbnail: ${escapeHtml(err?.message || 'Error tidak diketahui')}</div>`;
+      card.type = 'button';
+      card.setAttribute('aria-pressed', String(isChecked));
+      card.setAttribute('aria-label', `Pilih halaman ${i}`);
+      card.className = `split-thumb-card relative rounded-xl border p-1 cursor-pointer transition-all text-left w-full focus-visible:ring-2 focus-visible:ring-steelblue-500 focus:outline-none ${
+        isChecked
+          ? 'border-steelblue-600 dark:border-steelblue-400 bg-steelblue-50 dark:bg-steelblue-950/60 shadow-xs'
+          : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
+      }`;
+      card.dataset.pageIndex = `${pageIdx}`;
+      card.innerHTML = `
+        <img src="${thumbUrl}" alt="Thumbnail halaman ${i}" class="w-full rounded-lg object-contain bg-white" />
+        <div class="flex items-center justify-between mt-1 px-1 text-[11px]">
+          <span class="font-bold text-slate-900 dark:text-slate-100">Hal. ${i}</span>
+          <input type="checkbox" tabindex="-1" aria-hidden="true" ${isChecked ? 'checked' : ''} class="thumb-checkbox pointer-events-none" />
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        if (state.splitSelectedPages.has(pageIdx)) {
+          state.splitSelectedPages.delete(pageIdx);
+        } else {
+          state.splitSelectedPages.add(pageIdx);
+        }
+        if (rangeInput) {
+          rangeInput.value = Array.from(state.splitSelectedPages)
+            .sort((a, b) => a - b)
+            .map((p) => p + 1)
+            .join(', ');
+        }
+        updateSplitThumbnailCheckboxes();
+      });
+
+      grid.appendChild(card);
     }
+  } catch (err: unknown) {
+    if (!document.body.contains(grid)) return;
+    const msg = err instanceof Error ? err.message : 'Error tidak diketahui';
+    grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-700 dark:text-rose-400">Gagal render thumbnail: ${escapeHtml(msg)}</div>`;
   }
 }
 
@@ -862,16 +694,37 @@ function updateSplitThumbnailCheckboxes(): void {
     if (cb) cb.checked = isSelected;
     el.setAttribute('aria-pressed', String(isSelected));
     if (isSelected) {
-      el.classList.add('border-steelblue-600', 'dark:border-steelblue-400', 'bg-steelblue-50', 'dark:bg-steelblue-950/60', 'shadow-xs');
-      el.classList.remove('border-slate-300', 'dark:border-slate-700', 'bg-white', 'dark:bg-slate-800');
+      el.classList.add(
+        'border-steelblue-600',
+        'dark:border-steelblue-400',
+        'bg-steelblue-50',
+        'dark:bg-steelblue-950/60',
+        'shadow-xs'
+      );
+      el.classList.remove(
+        'border-slate-300',
+        'dark:border-slate-700',
+        'bg-white',
+        'dark:bg-slate-800'
+      );
     } else {
-      el.classList.remove('border-steelblue-600', 'dark:border-steelblue-400', 'bg-steelblue-50', 'dark:bg-steelblue-950/60', 'shadow-xs');
-      el.classList.add('border-slate-300', 'dark:border-slate-700', 'bg-white', 'dark:bg-slate-800');
+      el.classList.remove(
+        'border-steelblue-600',
+        'dark:border-steelblue-400',
+        'bg-steelblue-50',
+        'dark:bg-steelblue-950/60',
+        'shadow-xs'
+      );
+      el.classList.add(
+        'border-slate-300',
+        'dark:border-slate-700',
+        'bg-white',
+        'dark:bg-slate-800'
+      );
     }
   });
 }
 
-// Compress Handlers
 function bindCompressControls(): void {
   document.querySelectorAll('input[name="compress-level"]').forEach((radio) => {
     radio.addEventListener('change', (e) => {
@@ -880,17 +733,16 @@ function bindCompressControls(): void {
   });
 }
 
-// JPG Handlers
 function bindJpgToPdfControls(): void {
   const sizeSelect = document.getElementById('jpg-page-size') as HTMLSelectElement | null;
   const orientSelect = document.getElementById('jpg-orientation') as HTMLSelectElement | null;
   const marginSelect = document.getElementById('jpg-margin') as HTMLSelectElement | null;
 
   sizeSelect?.addEventListener('change', () => {
-    state.jpgOptions.pageSize = sizeSelect.value as any;
+    state.jpgOptions.pageSize = sizeSelect.value as 'a4' | 'fit' | 'letter';
   });
   orientSelect?.addEventListener('change', () => {
-    state.jpgOptions.orientation = orientSelect.value as any;
+    state.jpgOptions.orientation = orientSelect.value as 'portrait' | 'landscape' | 'auto';
   });
   marginSelect?.addEventListener('change', () => {
     state.jpgOptions.margin = parseInt(marginSelect.value, 10);
@@ -905,352 +757,6 @@ function bindJpgToPdfControls(): void {
   });
 }
 
-// Sign Handlers
-async function bindSignControls(): Promise<void> {
-  const fileItem = state.files[0];
-  if (!fileItem) return;
-
-  const canvas = document.getElementById('signature-pad-canvas') as HTMLCanvasElement | null;
-  const hint = document.getElementById('sign-placeholder-hint');
-  const overlayImg = document.getElementById('overlay-signature-img') as HTMLImageElement | null;
-  const dragBox = document.getElementById('draggable-signature-box') as HTMLElement | null;
-  const pdfCanvas = document.getElementById('sign-pdf-canvas') as HTMLCanvasElement | null;
-  const pageSelect = document.getElementById('sign-page-select') as HTMLSelectElement | null;
-
-  // Signature Pad Drawing Canvas Logic
-  if (canvas) {
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * 2;
-    canvas.height = rect.height * 2;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.scale(2, 2);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = state.signPenColor;
-    }
-
-    let isDrawing = false;
-    let hasDrawn = false;
-
-    const startDraw = (x: number, y: number) => {
-      if (!ctx) return;
-      isDrawing = true;
-      hasDrawn = true;
-      hint?.classList.add('hidden');
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-    };
-
-    const draw = (x: number, y: number) => {
-      if (!isDrawing || !ctx) return;
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    };
-
-    const stopDraw = () => {
-      if (!isDrawing) return;
-      isDrawing = false;
-      if (hasDrawn && canvas) {
-        state.signatureDataUrl = canvas.toDataURL('image/png');
-        if (overlayImg) {
-          overlayImg.src = state.signatureDataUrl;
-          overlayImg.classList.remove('hidden');
-        }
-      }
-    };
-
-    canvas.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      try {
-        canvas.setPointerCapture(e.pointerId);
-      } catch {
-        // Safe fallback
-      }
-      const r = canvas.getBoundingClientRect();
-      startDraw(e.clientX - r.left, e.clientY - r.top);
-    });
-
-    canvas.addEventListener('pointermove', (e) => {
-      if (!isDrawing) return;
-      e.preventDefault();
-      const r = canvas.getBoundingClientRect();
-      draw(e.clientX - r.left, e.clientY - r.top);
-    });
-
-    const finishDraw = (e: PointerEvent) => {
-      if (isDrawing) {
-        stopDraw();
-        try {
-          canvas.releasePointerCapture(e.pointerId);
-        } catch {
-          // Safe fallback
-        }
-      }
-    };
-
-    canvas.addEventListener('pointerup', finishDraw);
-    canvas.addEventListener('pointercancel', finishDraw);
-  }
-
-  // Clear Signature
-  document.getElementById('btn-clear-signature')?.addEventListener('click', () => {
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx?.clearRect(0, 0, canvas.width, canvas.height);
-      hint?.classList.remove('hidden');
-      state.signatureDataUrl = null;
-      if (overlayImg) {
-        overlayImg.src = '';
-        overlayImg.classList.add('hidden');
-      }
-    }
-  });
-
-  // Color selection
-  const setPenColor = (color: string) => {
-    state.signPenColor = color;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      if (ctx) ctx.strokeStyle = color;
-    }
-  };
-  document.getElementById('sign-color-black')?.addEventListener('click', () => setPenColor('#000000'));
-  document.getElementById('sign-color-blue')?.addEventListener('click', () => setPenColor('#1d4ed8'));
-  document.getElementById('sign-color-red')?.addEventListener('click', () => setPenColor('#dc2626'));
-
-  // Upload PNG/JPG Signature
-  const uploadPngInput = document.getElementById('sign-upload-png') as HTMLInputElement | null;
-  uploadPngInput?.addEventListener('change', async () => {
-    if (uploadPngInput.files && uploadPngInput.files[0]) {
-      const url = await readFileAsDataURL(uploadPngInput.files[0]);
-      state.signatureDataUrl = url;
-      if (overlayImg) {
-        overlayImg.src = url;
-        overlayImg.classList.remove('hidden');
-      }
-      hint?.classList.add('hidden');
-      showToast('Gambar tanda tangan dimuat', 'success');
-    }
-  });
-
-  // Multi-Placement Signature List
-  const renderSignPlacementsList = () => {
-    const listEl = document.getElementById('sign-placements-list');
-    if (!listEl) return;
-    if (state.signPlacements.length === 0) {
-      listEl.innerHTML =
-        '<p class="text-[11px] text-slate-500 dark:text-slate-300">Belum ada daftar multi-TTD. Anda tetap bisa langsung klik Terapkan untuk 1 tanda tangan di halaman aktif.</p>';
-      return;
-    }
-
-    listEl.innerHTML = state.signPlacements
-      .map(
-        (p, idx) => `
-      <div role="listitem" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs">
-        <span class="font-medium text-slate-700 dark:text-slate-200">TTD #${idx + 1} • Halaman ${p.pageIndex + 1}</span>
-        <button type="button" data-remove-sign="${idx}" aria-label="Hapus tanda tangan ${idx + 1}" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer min-h-[44px]">
-          Hapus
-        </button>
-      </div>
-    `
-      )
-      .join('');
-
-    listEl.querySelectorAll('[data-remove-sign]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        const idx = parseInt((e.currentTarget as HTMLElement).dataset.removeSign || '-1', 10);
-        if (idx >= 0) {
-          state.signPlacements.splice(idx, 1);
-          renderSignPlacementsList();
-        }
-      });
-    });
-  };
-
-  renderSignPlacementsList();
-
-  document.getElementById('btn-add-sign-placement')?.addEventListener('click', () => {
-    if (!state.signatureDataUrl) {
-      showToast('Silakan goreskan tanda tangan atau upload gambar terlebih dahulu', 'error');
-      return;
-    }
-    state.signPlacements.push({
-      pageIndex: state.signTargetPage,
-      normX: state.signBoxNorm.x,
-      normY: state.signBoxNorm.y,
-      normWidth: state.signBoxNorm.w,
-      normHeight: state.signBoxNorm.h,
-      signatureDataUrl: state.signatureDataUrl,
-    });
-    renderSignPlacementsList();
-    showToast(`TTD ditambahkan ke Halaman ${state.signTargetPage + 1}`, 'success');
-  });
-
-  // Cache parsed PDFDocument for preview
-  let cachedSignPdfDoc: Awaited<ReturnType<typeof loadPdf>> | null = null;
-
-  // Render PDF Target Page on Preview Canvas
-  const loadPagePreview = async (pageIdx: number) => {
-    state.signTargetPage = pageIdx;
-    try {
-      if (!cachedSignPdfDoc) {
-        const buffer = await readFileAsArrayBuffer(fileItem.file);
-        cachedSignPdfDoc = await loadPdf(buffer);
-        fileItem.pageCount = cachedSignPdfDoc.numPages;
-      }
-      const { canvas: rendered, width, height } = await renderPageToCanvas(cachedSignPdfDoc, pageIdx + 1, 1.2);
-
-      if (pdfCanvas) {
-        pdfCanvas.width = width;
-        pdfCanvas.height = height;
-        const ctx = pdfCanvas.getContext('2d');
-        ctx?.drawImage(rendered, 0, 0);
-      }
-    } catch (err: any) {
-      showToast('Gagal memuat pratinjau halaman PDF: ' + err.message, 'error');
-    }
-  };
-
-  pageSelect?.addEventListener('change', () => {
-    loadPagePreview(parseInt(pageSelect.value, 10));
-  });
-
-  loadPagePreview(state.signTargetPage);
-
-  // Draggable Box Logic
-  if (dragBox && pdfCanvas) {
-    let isDragging = false;
-    let startX = 0;
-    let startY = 0;
-    let initialLeft = 0;
-    let initialTop = 0;
-
-    dragBox.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('#sign-resize-handle')) return;
-      isDragging = true;
-      startX = e.clientX;
-      startY = e.clientY;
-      initialLeft = dragBox.offsetLeft;
-      initialTop = dragBox.offsetTop;
-      dragBox.setPointerCapture(e.pointerId);
-    });
-
-    dragBox.addEventListener('pointermove', (e) => {
-      if (!isDragging) return;
-      const wrapper = document.getElementById('sign-preview-wrapper');
-      if (!wrapper) return;
-
-      const deltaX = e.clientX - startX;
-      const deltaY = e.clientY - startY;
-      const maxLeft = wrapper.clientWidth - dragBox.offsetWidth;
-      const maxTop = wrapper.clientHeight - dragBox.offsetHeight;
-
-      const newLeft = Math.max(0, Math.min(maxLeft, initialLeft + deltaX));
-      const newTop = Math.max(0, Math.min(maxTop, initialTop + deltaY));
-
-      dragBox.style.left = `${newLeft}px`;
-      dragBox.style.top = `${newTop}px`;
-
-      // Update Normalized Coordinates
-      state.signBoxNorm.x = newLeft / wrapper.clientWidth;
-      state.signBoxNorm.y = newTop / wrapper.clientHeight;
-      state.signBoxNorm.w = dragBox.offsetWidth / wrapper.clientWidth;
-      state.signBoxNorm.h = dragBox.offsetHeight / wrapper.clientHeight;
-    });
-
-    const stopDrag = () => {
-      isDragging = false;
-    };
-    dragBox.addEventListener('pointerup', stopDrag);
-    dragBox.addEventListener('pointercancel', stopDrag);
-
-    // Resizable Signature Box Logic
-    const resizeHandle = document.getElementById('sign-resize-handle');
-    if (resizeHandle) {
-      let isResizing = false;
-      let startResizeX = 0;
-      let startResizeY = 0;
-      let initialW = 0;
-      let initialH = 0;
-
-      resizeHandle.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        isResizing = true;
-        startResizeX = e.clientX;
-        startResizeY = e.clientY;
-        initialW = dragBox.offsetWidth;
-        initialH = dragBox.offsetHeight;
-        resizeHandle.setPointerCapture(e.pointerId);
-      });
-
-      resizeHandle.addEventListener('pointermove', (e) => {
-        if (!isResizing) return;
-        const wrapper = document.getElementById('sign-preview-wrapper');
-        if (!wrapper) return;
-
-        const deltaX = e.clientX - startResizeX;
-        const deltaY = e.clientY - startResizeY;
-
-        const maxW = wrapper.clientWidth - dragBox.offsetLeft;
-        const maxH = wrapper.clientHeight - dragBox.offsetTop;
-
-        const newW = Math.max(48, Math.min(maxW, initialW + deltaX));
-        const newH = Math.max(28, Math.min(maxH, initialH + deltaY));
-
-        dragBox.style.width = `${newW}px`;
-        dragBox.style.height = `${newH}px`;
-        resizeHandle.setAttribute('aria-valuenow', String(Math.round(newW)));
-
-        state.signBoxNorm.w = newW / wrapper.clientWidth;
-        state.signBoxNorm.h = newH / wrapper.clientHeight;
-      });
-
-      const stopResize = (e: PointerEvent) => {
-        if (isResizing) {
-          isResizing = false;
-          try {
-            resizeHandle.releasePointerCapture(e.pointerId);
-          } catch {
-            // safe fallback
-          }
-        }
-      };
-
-      resizeHandle.addEventListener('pointerup', stopResize);
-      resizeHandle.addEventListener('pointercancel', stopResize);
-
-      // Keyboard arrow keys resize
-      resizeHandle.addEventListener('keydown', (e) => {
-        const wrapper = document.getElementById('sign-preview-wrapper');
-        if (!wrapper) return;
-        let deltaW = 0;
-        let deltaH = 0;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-          deltaW = 10;
-          deltaH = 6;
-        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-          deltaW = -10;
-          deltaH = -6;
-        }
-        if (deltaW !== 0 || deltaH !== 0) {
-          e.preventDefault();
-          const newW = Math.max(48, Math.min(wrapper.clientWidth - dragBox.offsetLeft, dragBox.offsetWidth + deltaW));
-          const newH = Math.max(28, Math.min(wrapper.clientHeight - dragBox.offsetTop, dragBox.offsetHeight + deltaH));
-          dragBox.style.width = `${newW}px`;
-          dragBox.style.height = `${newH}px`;
-          resizeHandle.setAttribute('aria-valuenow', String(Math.round(newW)));
-
-          state.signBoxNorm.w = newW / wrapper.clientWidth;
-          state.signBoxNorm.h = newH / wrapper.clientHeight;
-        }
-      });
-    }
-  }
-}
-
-// File Incoming Handler
 async function handleIncomingFiles(newFiles: File[], append = false): Promise<void> {
   const tool = state.currentTool;
   if (!tool) return;
@@ -1271,6 +777,7 @@ async function handleIncomingFiles(newFiles: File[], append = false): Promise<vo
     return;
   }
 
+  const deferPdfParse = tool.id === 'split' || tool.id === 'organize';
   const items: UploadedFileItem[] = [];
 
   for (const f of validFiles) {
@@ -1279,7 +786,7 @@ async function handleIncomingFiles(newFiles: File[], append = false): Promise<vo
 
     if (f.type.startsWith('image/')) {
       previewUrl = URL.createObjectURL(f);
-    } else if (f.name.toLowerCase().endsWith('.pdf')) {
+    } else if (f.name.toLowerCase().endsWith('.pdf') && !deferPdfParse) {
       try {
         const buffer = await readFileAsArrayBuffer(f);
         const pdf = await loadPdf(buffer);
@@ -1308,191 +815,6 @@ async function handleIncomingFiles(newFiles: File[], append = false): Promise<vo
   renderApp();
 }
 
-// Execution Pipeline
-async function executeToolAction(): Promise<void> {
-  const tool = state.currentTool;
-  if (!tool || state.files.length === 0) return;
-
-  state.isProcessing = true;
-  state.progressPercent = 10;
-  state.progressText = 'Menyiapkan berkas...';
-  renderApp();
-
-  const updateProgress = (current: number, total: number) => {
-    state.progressPercent = Math.min(95, Math.round((current / total) * 90) + 10);
-    state.progressText = `Memproses halaman/bagian ${current} dari ${total}...`;
-
-    const textEl = document.getElementById('progress-text');
-    const percentEl = document.getElementById('progress-percent');
-    const fillEl = document.getElementById('progress-bar-fill');
-
-    if (textEl && percentEl && fillEl) {
-      textEl.textContent = state.progressText;
-      percentEl.textContent = `${state.progressPercent}%`;
-      fillEl.style.width = `${state.progressPercent}%`;
-      fillEl.parentElement?.setAttribute('aria-valuenow', String(state.progressPercent));
-    } else {
-      renderApp();
-    }
-  };
-
-  try {
-    const primaryFile = state.files[0].file;
-    const baseName = primaryFile.name.replace(/\.[^/.]+$/, '');
-
-    switch (tool.id) {
-      case 'merge': {
-        const blob = await mergePdfs(state.files, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `andesa-pdf-gabungan-${Date.now()}.pdf`,
-          newSize: blob.size,
-        };
-        break;
-      }
-
-      case 'split': {
-        const selected = Array.from(state.splitSelectedPages).sort((a, b) => a - b);
-        if (selected.length === 0) {
-          throw new Error('Pilih minimal 1 halaman untuk diekstrak');
-        }
-        const { blob, filename } = await splitPdf(primaryFile, selected, state.splitMode, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = { filename, newSize: blob.size };
-        break;
-      }
-
-      case 'organize': {
-        const blob = await organizePdfPages(primaryFile, state.organizePages, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `${baseName}-diatur.pdf`,
-          newSize: blob.size,
-        };
-        break;
-      }
-
-      case 'compress': {
-        const res = await compressPdf(primaryFile, { level: state.compressLevel }, updateProgress);
-        state.resultBlob = res.blob;
-        state.resultDetails = {
-          filename: `${baseName}-terkompresi.pdf`,
-          originalSize: res.originalSize,
-          newSize: res.newSize,
-          keptOriginal: res.keptOriginal,
-        };
-        break;
-      }
-
-      case 'pdf-to-image': {
-        const res = await convertPdfToImages(primaryFile, state.pdfToImageOptions, updateProgress);
-        state.resultBlob = res.blob;
-        state.resultDetails = {
-          filename: res.filename,
-          newSize: res.blob.size,
-          pageCount: res.pageCount,
-        };
-        break;
-      }
-
-      case 'watermark': {
-        const blob = await applyWatermarkAndPageNumbers(primaryFile, state.watermarkOptions, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `${baseName}-watermark.pdf`,
-          newSize: blob.size,
-        };
-        break;
-      }
-
-      case 'jpg-to-pdf': {
-        const blob = await convertImagesToPdf(state.files, state.jpgOptions, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `andesa-pdf-gambar-${Date.now()}.pdf`,
-          newSize: blob.size,
-        };
-        break;
-      }
-
-      case 'sign': {
-        let placements: SignaturePlacement[] = [];
-        if (state.signPlacements.length > 0) {
-          placements = state.signPlacements;
-        } else if (state.signatureDataUrl) {
-          placements = [
-            {
-              pageIndex: state.signTargetPage,
-              normX: state.signBoxNorm.x,
-              normY: state.signBoxNorm.y,
-              normWidth: state.signBoxNorm.w,
-              normHeight: state.signBoxNorm.h,
-              signatureDataUrl: state.signatureDataUrl,
-            },
-          ];
-        } else {
-          throw new Error('Silakan goreskan tanda tangan atau upload file PNG / JPG terlebih dahulu');
-        }
-        const blob = await applySignatureToPdf(primaryFile, placements);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `${baseName}-tertandatangani.pdf`,
-          newSize: blob.size,
-        };
-        break;
-      }
-
-      case 'pdf-to-markdown': {
-        const { markdown, pageCount, wordCount, charCount } = await convertPdfToMarkdown(
-          primaryFile,
-          updateProgress,
-          state.markdownOptions
-        );
-        const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `${baseName}.md`,
-          markdownText: markdown,
-          newSize: blob.size,
-          pageCount,
-          wordCount,
-          charCount,
-        };
-        break;
-      }
-
-      case 'word-to-pdf': {
-        const blob = await convertWordToPdf(primaryFile, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `${baseName}-converted.pdf`,
-          newSize: blob.size,
-        };
-        break;
-      }
-
-      case 'pdf-to-word': {
-        const blob = await convertPdfToWord(primaryFile, updateProgress);
-        state.resultBlob = blob;
-        state.resultDetails = {
-          filename: `${baseName}-converted.docx`,
-          newSize: blob.size,
-        };
-        break;
-      }
-    }
-
-    state.progressPercent = 100;
-    state.progressText = 'Selesai!';
-    showToast('Proses selesai dengan sukses!', 'success');
-  } catch (err: any) {
-    showToast(err.message || 'Terjadi kesalahan saat memproses dokumen', 'error');
-  } finally {
-    state.isProcessing = false;
-    renderApp();
-  }
-}
-
 function initRouting(): void {
   if (typeof window === 'undefined') return;
   const initialId = parseToolIdFromHash(window.location.hash);
@@ -1508,11 +830,10 @@ function initRouting(): void {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.feedback.isOpen && !state.feedback.isSubmitting) {
-      closeFeedbackModal();
+      closeFeedbackModal(state, renderApp);
     }
   });
 }
 
-// Initial Launch
 initRouting();
 renderApp();

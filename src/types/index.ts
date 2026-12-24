@@ -33,8 +33,3 @@ export interface UploadedFileItem {
   pageCount?: number;
   sizeFormatted: string;
 }
-
-export interface ProgressState {
-  stage: string;
-  percent: number;
-}

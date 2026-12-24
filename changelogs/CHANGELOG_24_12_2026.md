@@ -2,6 +2,28 @@
 
 ## Versi 0.2.6
 
+### Perbaikan Audit Kualitas Kode, Keamanan & Performa
+- **Integritas Data Kompresi & Buffer Worker (`src/tools/compress.ts`, `src/utils/pdf.ts`)**:
+  - Mengembalikan objek `file` asli saat `keptOriginal: true` agar fallback kompresi tidak menghasilkan PDF 0 byte ketika `ArrayBuffer` di-detach oleh Web Worker.
+  - Menyalin input dengan `new Uint8Array(data).slice()` pada `loadPdf()` agar buffer pemanggil tetap aman.
+- **Keamanan & Keandalan Backend (`server/src/index.js`, `server/src/feedback.js`)**:
+  - Menghapus `app.use(express.json())` global supaya batas `16kb` di `POST /api/feedback` benar-benar aktif, dan menambahkan middleware error terpusat (`413` untuk payload/berkas kebesaran, `403` untuk CORS).
+  - Mencegah race condition dan slot leak `activeConversions` dengan reservasi slot sinkron sebelum `await`, cleanup di `finally`, dukungan opt-in `TRUST_PROXY`, serta cache `findLibreOfficeBinary()` (plus `resetLibreOfficeCache()`).
+  - Menyatukan route `word-to-pdf` dan `pdf-to-word` ke satu factory `createConversionHandler()`.
+  - Memperkuat rate limiter feedback: `getClientIp()` mengabaikan header `x-forwarded-for` mentah dan `createRateLimiter()` memangkas entri kadaluarsa saat `hits.size > 100`.
+- **Konversi, Tanda Tangan & CSP (`src/tools/wordToPdf.ts`, `src/tools/pdfToWord.ts`, `src/tools/sign.ts`, `index.html`, `vite.config.ts`)**:
+  - Mengekstrak helper bersama `convertDocumentViaServer()` untuk menghindari duplikasi fetch antar konverter.
+  - Memfilter item `TextMarkedContent` tanpa `transform` pada `convertPdfToWordClient()` serta mengevaluasi deteksi heading pada baris pertama halaman (`lastY === null`).
+  - Menambahkan cache `PDFImage` per `signatureDataUrl` pada `applySignatureToPdf()` agar tanda tangan berulang tidak di-embed ulang.
+  - Menghapus `https://cdnjs.cloudflare.com` dari CSP `index.html` dan menginjeksikan origin `VITE_BACKEND_URL` ke `connect-src` lewat plugin Vite.
+- **Modularisasi Frontend & Pembersihan (`src/main.ts`, `src/controllers/*`, `src/types/index.ts`, `package.json`, `README.md`)**:
+  - Memecah `src/main.ts` ke `src/controllers/{types,feedbackController,signController,toolRunner}.ts`.
+  - Mereset `signTargetPage` dan `signBoxNorm` saat ganti alat/file, melewati parsing `loadPdf()` ganda untuk `split`/`organize`, dan membatalkan loop render thumbnail bila elemen `grid` sudah dilepas dari DOM.
+  - Menghapus dependensi tak terpakai (`lucide`, `@types/html2canvas`, `tsx`), file mati (`src/counter.ts`, `src/self_check.mjs`), aset template tak terpakai (`src/assets/*`, `public/{favicon,icons}.svg`), interface `ProgressState`, dan klaim Lucide Icons di `README.md`.
+- **Pengujian (`tests/auditFixes.test.ts`, `tests/optimization.test.ts`)**:
+  - Menambahkan test untuk `mergePdfs`, `splitPdf` (single & zip), `convertImagesToPdf`, fallback `compressPdf`, `convertPdfToWordClient`, cache `applySignatureToPdf`, `getClientIp`, pruning `createRateLimiter`, dan route HTTP Express (`413` & `400`).
+  - Memperbarui `tests/optimization.test.ts` agar mengikuti struktur controller baru (`24 test suites, 170 tests passed`).
+
 ### Perbaikan Audit Antislop, Aksesibilitas & Konsistensi Visual
 - **Kontras WCAG AA (`src/main.ts`, `src/components/toolWorkspace.ts`, `src/components/footer.ts`, `src/components/hero.ts`)**:
   - Memperbaiki kontras kartu thumbnail Split (`split-thumb-card`) di light/dark mode (`text-slate-900 dark:text-slate-100`).

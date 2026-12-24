@@ -72,18 +72,19 @@ export async function checkBackendHealth(
   }
 }
 
-export async function convertWordToPdfViaServer(
+export async function convertDocumentViaServer(
+  endpointPath: string,
   file: File,
   backendUrl?: string,
   onProgress?: (current: number, total: number) => void
 ): Promise<Blob> {
-  const targetUrl = getBackendUrl(backendUrl);
+  const targetUrl = getBackendUrl(backendUrl).replace(/\/+$/, '');
   onProgress?.(1, 3);
   const formData = new FormData();
   formData.append('file', file);
 
   onProgress?.(2, 3);
-  const response = await fetch(`${targetUrl}/api/convert/word-to-pdf`, {
+  const response = await fetch(`${targetUrl}${endpointPath}`, {
     method: 'POST',
     body: formData,
   });
@@ -101,6 +102,14 @@ export async function convertWordToPdfViaServer(
 
   onProgress?.(3, 3);
   return await response.blob();
+}
+
+export async function convertWordToPdfViaServer(
+  file: File,
+  backendUrl?: string,
+  onProgress?: (current: number, total: number) => void
+): Promise<Blob> {
+  return convertDocumentViaServer('/api/convert/word-to-pdf', file, backendUrl, onProgress);
 }
 
 export async function convertWordToPdfClient(

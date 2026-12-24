@@ -59,6 +59,10 @@ export function buildLibreOfficeArgs({ tempDir, inputPath, format, inFilter }) {
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+if (process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1') {
+  app.set('trust proxy', 1);
+}
+
 const allowedOrigins = getAllowedCorsOrigins(process.env.CORS_ORIGIN);
 
 app.use(
@@ -73,7 +77,6 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -102,7 +105,17 @@ function getLibreOfficeCandidates() {
   return candidates;
 }
 
+let cachedLibreOfficeBinary = null;
+
+export function resetLibreOfficeCache() {
+  cachedLibreOfficeBinary = null;
+}
+
 async function findLibreOfficeBinary() {
+  if (cachedLibreOfficeBinary) {
+    return cachedLibreOfficeBinary;
+  }
+
   const candidates = getLibreOfficeCandidates();
   for (const bin of candidates) {
     try {
@@ -112,6 +125,7 @@ async function findLibreOfficeBinary() {
           resolve(stdout);
         });
       });
+      cachedLibreOfficeBinary = bin;
       return bin;
     } catch {
       // Continue checking next candidate
@@ -133,154 +147,145 @@ app.get('/api/health', async (_req, res) => {
 
 app.post('/api/feedback', express.json({ limit: '16kb' }), createFeedbackHandler());
 
-app.post('/api/convert/word-to-pdf', upload.single('file'), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: 'Tidak ada berkas yang diunggah' });
-  }
-
-  const originalName = req.file.originalname || 'document.docx';
-  if (!originalName.toLowerCase().endsWith('.docx')) {
-    return res.status(400).json({ error: 'Format berkas harus berupa .docx' });
-  }
-
-  if (!isValidDocxBuffer(req.file.buffer)) {
-    return res.status(400).json({
-      error: 'Format berkas rusak atau signature bukan dokumen DOCX yang valid',
-    });
-  }
-
-  if (activeConversions >= MAX_CONCURRENT_CONVERSIONS) {
-    return res.status(503).json({
-      error: 'Layanan konversi sedang sibuk. Silakan coba kembali dalam beberapa saat.',
-    });
-  }
-
-  const binary = await findLibreOfficeBinary();
-  if (!binary) {
-    return res.status(503).json({
-      error: 'LibreOffice tidak tersedia di server. Silakan jalankan via Docker atau install LibreOffice.',
-    });
-  }
-
-  activeConversions++;
-  const randomId = crypto.randomBytes(8).toString('hex');
-  const tempDir = path.join(os.tmpdir(), `andesa-pdf-${randomId}`);
-  await fs.mkdir(tempDir, { recursive: true });
-
-  const inputPath = path.join(tempDir, 'input.docx');
-  const baseName = path.parse(originalName).name;
-  const expectedPdfPath = path.join(tempDir, 'input.pdf');
-
-  try {
-    await fs.writeFile(inputPath, req.file.buffer);
-
-    const args = buildLibreOfficeArgs({ tempDir, inputPath, format: 'pdf' });
-    await new Promise((resolve, reject) => {
-      execFile(binary, args, { timeout: 45000 }, (error, stdout, stderr) => {
-        if (error) {
-          console.error('LibreOffice conversion failed:', stderr || error.message);
-          return reject(new Error('Gagal mengonversi dokumen Word ke PDF'));
-        }
-        resolve(stdout);
-      });
-    });
-
-    const pdfBuffer = await fs.readFile(expectedPdfPath);
-    const encodedFilename = encodeURIComponent(`${baseName}-converted.pdf`);
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${encodedFilename}"`);
-    res.send(pdfBuffer);
-  } catch (err) {
-    console.error('API word-to-pdf error:', err);
-    res.status(500).json({ error: 'Terjadi kesalahan saat memproses konversi dokumen' });
-  } finally {
-    activeConversions = Math.max(0, activeConversions - 1);
-    try {
-      await fs.rm(tempDir, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup error
+function createConversionHandler({
+  ext,
+  defaultName,
+  extError,
+  validateBuffer,
+  invalidBufferError,
+  inputFilename,
+  outputFilename,
+  format,
+  inFilter,
+  contentType,
+  failureMessage,
+  logLabel,
+}) {
+  return async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Tidak ada berkas yang diunggah' });
     }
-  }
-});
 
-app.post('/api/convert/pdf-to-word', upload.single('file'), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: 'Tidak ada berkas yang diunggah' });
-  }
-
-  const originalName = req.file.originalname || 'document.pdf';
-  if (!originalName.toLowerCase().endsWith('.pdf')) {
-    return res.status(400).json({ error: 'Format berkas harus berupa .pdf' });
-  }
-
-  if (!isValidPdfBuffer(req.file.buffer)) {
-    return res.status(400).json({
-      error: 'Format berkas rusak atau signature bukan dokumen PDF yang valid',
-    });
-  }
-
-  if (activeConversions >= MAX_CONCURRENT_CONVERSIONS) {
-    return res.status(503).json({
-      error: 'Layanan konversi sedang sibuk. Silakan coba kembali dalam beberapa saat.',
-    });
-  }
-
-  const binary = await findLibreOfficeBinary();
-  if (!binary) {
-    return res.status(503).json({
-      error: 'LibreOffice tidak tersedia di server. Silakan jalankan via Docker atau install LibreOffice.',
-    });
-  }
-
-  activeConversions++;
-  const randomId = crypto.randomBytes(8).toString('hex');
-  const tempDir = path.join(os.tmpdir(), `andesa-pdf-${randomId}`);
-  await fs.mkdir(tempDir, { recursive: true });
-
-  const inputPath = path.join(tempDir, 'input.pdf');
-  const baseName = path.parse(originalName).name;
-  const expectedDocxPath = path.join(tempDir, 'input.docx');
-
-  try {
-    await fs.writeFile(inputPath, req.file.buffer);
-
-    const args = buildLibreOfficeArgs({
-      tempDir,
-      inputPath,
-      format: 'docx',
-      inFilter: 'writer_pdf_import',
-    });
-    await new Promise((resolve, reject) => {
-      execFile(binary, args, { timeout: 45000 }, (error, stdout, stderr) => {
-        if (error) {
-          console.error('LibreOffice conversion failed:', stderr || error.message);
-          return reject(new Error('Gagal mengonversi dokumen PDF ke Word'));
-        }
-        resolve(stdout);
-      });
-    });
-
-    const docxBuffer = await fs.readFile(expectedDocxPath);
-    const encodedFilename = encodeURIComponent(`${baseName}-converted.docx`);
-
-    res.setHeader(
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    );
-    res.setHeader('Content-Disposition', `attachment; filename="${encodedFilename}"`);
-    res.send(docxBuffer);
-  } catch (err) {
-    console.error('API pdf-to-word error:', err);
-    res.status(500).json({ error: 'Terjadi kesalahan saat memproses konversi dokumen' });
-  } finally {
-    activeConversions = Math.max(0, activeConversions - 1);
-    try {
-      await fs.rm(tempDir, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup error
+    const originalName = req.file.originalname || defaultName;
+    if (!originalName.toLowerCase().endsWith(ext)) {
+      return res.status(400).json({ error: extError });
     }
+
+    if (!validateBuffer(req.file.buffer)) {
+      return res.status(400).json({ error: invalidBufferError });
+    }
+
+    // Reserve slot secara sinkron sebelum await agar request paralel tidak lolos bersamaan
+    if (activeConversions >= MAX_CONCURRENT_CONVERSIONS) {
+      return res.status(503).json({
+        error: 'Layanan konversi sedang sibuk. Silakan coba kembali dalam beberapa saat.',
+      });
+    }
+
+    activeConversions++;
+    let tempDir = null;
+
+    try {
+      const binary = await findLibreOfficeBinary();
+      if (!binary) {
+        return res.status(503).json({
+          error:
+            'LibreOffice tidak tersedia di server. Silakan jalankan via Docker atau install LibreOffice.',
+        });
+      }
+
+      const randomId = crypto.randomBytes(8).toString('hex');
+      tempDir = path.join(os.tmpdir(), `andesa-pdf-${randomId}`);
+      await fs.mkdir(tempDir, { recursive: true });
+
+      const inputPath = path.join(tempDir, inputFilename);
+      const baseName = path.parse(originalName).name;
+      const expectedOutputPath = path.join(tempDir, outputFilename);
+
+      await fs.writeFile(inputPath, req.file.buffer);
+
+      const args = buildLibreOfficeArgs({ tempDir, inputPath, format, inFilter });
+      await new Promise((resolve, reject) => {
+        execFile(binary, args, { timeout: 45000 }, (error, stdout, stderr) => {
+          if (error) {
+            console.error('LibreOffice conversion failed:', stderr || error.message);
+            return reject(new Error(failureMessage));
+          }
+          resolve(stdout);
+        });
+      });
+
+      const outputBuffer = await fs.readFile(expectedOutputPath);
+      const encodedFilename = encodeURIComponent(`${baseName}-converted.${format}`);
+
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${encodedFilename}"`);
+      return res.send(outputBuffer);
+    } catch (err) {
+      console.error(`${logLabel} error:`, err);
+      return res.status(500).json({ error: 'Terjadi kesalahan saat memproses konversi dokumen' });
+    } finally {
+      activeConversions = Math.max(0, activeConversions - 1);
+      if (tempDir) {
+        try {
+          await fs.rm(tempDir, { recursive: true, force: true });
+        } catch {
+          // Ignore cleanup error
+        }
+      }
+    }
+  };
+}
+
+app.post(
+  '/api/convert/word-to-pdf',
+  upload.single('file'),
+  createConversionHandler({
+    ext: '.docx',
+    defaultName: 'document.docx',
+    extError: 'Format berkas harus berupa .docx',
+    validateBuffer: isValidDocxBuffer,
+    invalidBufferError: 'Format berkas rusak atau signature bukan dokumen DOCX yang valid',
+    inputFilename: 'input.docx',
+    outputFilename: 'input.pdf',
+    format: 'pdf',
+    contentType: 'application/pdf',
+    failureMessage: 'Gagal mengonversi dokumen Word ke PDF',
+    logLabel: 'API word-to-pdf',
+  })
+);
+
+app.post(
+  '/api/convert/pdf-to-word',
+  upload.single('file'),
+  createConversionHandler({
+    ext: '.pdf',
+    defaultName: 'document.pdf',
+    extError: 'Format berkas harus berupa .pdf',
+    validateBuffer: isValidPdfBuffer,
+    invalidBufferError: 'Format berkas rusak atau signature bukan dokumen PDF yang valid',
+    inputFilename: 'input.pdf',
+    outputFilename: 'input.docx',
+    format: 'docx',
+    inFilter: 'writer_pdf_import',
+    contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    failureMessage: 'Gagal mengonversi dokumen PDF ke Word',
+    logLabel: 'API pdf-to-word',
+  })
+);
+
+app.use((err, _req, res, _next) => {
+  if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'Ukuran berkas melebihi batas maksimal 50MB.' });
   }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Ukuran payload melebihi batas maksimal.' });
+  }
+  if (err?.message === 'Origin tidak diizinkan oleh kebijakan CORS') {
+    return res.status(403).json({ error: err.message });
+  }
+  console.error('Unhandled server error:', err);
+  return res.status(500).json({ error: 'Terjadi kesalahan pada server.' });
 });
 
 if (process.env.NODE_ENV !== 'test') {

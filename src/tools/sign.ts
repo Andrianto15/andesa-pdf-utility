@@ -17,6 +17,7 @@ export async function applySignatureToPdf(
   const buffer = await readFileAsArrayBuffer(file);
   const pdfDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
   const totalPages = pdfDoc.getPageCount();
+  const imageCache = new Map<string, Awaited<ReturnType<typeof pdfDoc.embedPng>>>();
 
   for (const placement of placements) {
     if (placement.pageIndex < 0 || placement.pageIndex >= totalPages) {
@@ -31,14 +32,18 @@ export async function applySignatureToPdf(
     const pageWidth = page.getWidth();
     const pageHeight = page.getHeight();
 
-    // Decode base64 PNG/JPEG data URL
-    const [header, base64Data] = placement.signatureDataUrl.split(',');
-    const imageBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
-    const lowerHeader = header.toLowerCase();
-    const embeddedImage =
-      lowerHeader.includes('image/jpeg') || lowerHeader.includes('image/jpg')
-        ? await pdfDoc.embedJpg(imageBytes)
-        : await pdfDoc.embedPng(imageBytes);
+    // Cache PDFImage agar tanda tangan yang sama tidak di-embed berulang kali
+    let embeddedImage = imageCache.get(placement.signatureDataUrl);
+    if (!embeddedImage) {
+      const [header, base64Data] = placement.signatureDataUrl.split(',');
+      const imageBytes = Uint8Array.from(atob(base64Data), (c) => c.charCodeAt(0));
+      const lowerHeader = header.toLowerCase();
+      embeddedImage =
+        lowerHeader.includes('image/jpeg') || lowerHeader.includes('image/jpg')
+          ? await pdfDoc.embedJpg(imageBytes)
+          : await pdfDoc.embedPng(imageBytes);
+      imageCache.set(placement.signatureDataUrl, embeddedImage);
+    }
 
     const pdfW = placement.normWidth * pageWidth;
     const pdfH = placement.normHeight * pageHeight;

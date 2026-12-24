@@ -59,7 +59,7 @@ Aplikasi web utilitas PDF _all-in-one_ yang **tanpa batas dan 100% free**. Pengo
 
 ## Tech Stack
 
-- **Frontend**: Vite 8, TypeScript 6, Tailwind CSS 4, Lucide Icons
+- **Frontend**: Vite 8, TypeScript 6, Tailwind CSS 4
 - **PDF & Dokumen Processing**: `pdf-lib`, `pdfjs-dist` (worker lokal), `docx`, `docx-preview`, `html2canvas`, `jszip`
 - **Backend Microservice**: Node.js 20+, Express, Multer, CORS, LibreOffice (`libreoffice-writer`, `libreoffice-draw`)
 - **Testing & Linting**: Jest 30, `ts-jest`, ESLint 10

@@ -80,8 +80,9 @@ export async function compressPdf(
   }
 
   if (pdfBytes.byteLength >= originalSize) {
+    // Kembalikan file asli agar tidak terpengaruh ArrayBuffer yang mungkin di-detach oleh Web Worker
     return {
-      blob: new Blob([buffer], { type: 'application/pdf' }),
+      blob: file,
       originalSize,
       newSize: originalSize,
       savingsPercent: 0,
