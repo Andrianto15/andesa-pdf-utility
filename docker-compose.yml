@@ -5,10 +5,26 @@ services:
       dockerfile: Dockerfile
     container_name: andesa-pdf-backend
     ports:
-      - "3001:3001"
+      - "${BIND_HOST:-127.0.0.1}:3001:3001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: '1.5'
+    pids_limit: 128
     environment:
       - PORT=3001
       - NODE_ENV=production
+      - CORS_ORIGIN=${CORS_ORIGIN:-}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - MAX_CONCURRENT_CONVERSIONS=${MAX_CONCURRENT_CONVERSIONS:-3}
+      - CONVERT_RATE_LIMIT_MAX=${CONVERT_RATE_LIMIT_MAX:-20}
+      - CONVERT_RATE_LIMIT_WINDOW_MS=${CONVERT_RATE_LIMIT_WINDOW_MS:-900000}
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_SECURE=${SMTP_SECURE:-false}

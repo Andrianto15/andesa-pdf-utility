@@ -142,7 +142,7 @@ export function bindFeedbackEvents(state: AppState, renderApp: () => void): void
       website: state.feedback.website,
       context: {
         activeTool: state.currentTool?.id || 'home',
-        appVersion: '0.2.6',
+        appVersion: '0.2.7',
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '-',
       },
     });

@@ -130,7 +130,11 @@ export function validateFeedbackPayload(body) {
 }
 
 // ponytail: in-memory rate limit per IP cukup untuk single-instance VPS; pindah ke Redis jika multi-replica.
-export function createRateLimiter({ windowMs = 15 * 60 * 1000, maxRequests = 5 } = {}) {
+export function createRateLimiter({
+  windowMs = 15 * 60 * 1000,
+  maxRequests = 5,
+  maxEntries = 10000,
+} = {}) {
   const hits = new Map();
 
   function pruneExpired(windowStart) {
@@ -149,6 +153,16 @@ export function createRateLimiter({ windowMs = 15 * 60 * 1000, maxRequests = 5 }
     const windowStart = now - windowMs;
     if (hits.size > 100) {
       pruneExpired(windowStart);
+    }
+
+    if (!hits.has(key) && hits.size >= maxEntries) {
+      pruneExpired(windowStart);
+      if (hits.size >= maxEntries) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey !== undefined) {
+          hits.delete(oldestKey);
+        }
+      }
     }
 
     const recent = (hits.get(key) || []).filter((ts) => ts > windowStart);
