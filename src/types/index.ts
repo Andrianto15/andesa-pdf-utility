@@ -13,6 +13,8 @@ export type ToolId =
 
 export type ToolCategory = 'all' | 'organize' | 'convert' | 'security' | 'optimize';
 
+export type LegalPageId = 'kebijakan-privasi' | 'syarat-layanan' | 'kebijakan-cookie';
+
 export interface ToolInfo {
   id: ToolId;
   title: string;

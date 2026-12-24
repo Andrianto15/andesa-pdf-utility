@@ -9,7 +9,7 @@ export function renderFooter(): string {
             </div>
             <div>
               <p class="font-bold text-slate-800 dark:text-slate-200">Andesa PDF - Toolkit PDF Tanpa Batas & Free</p>
-              <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">Solusi utilitas dokumen PDF lengkap, cepat, bebas biaya, dan tanpa batasan kuota.</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">11 alat untuk menggabungkan, memisahkan, mengompres, menandatangani, dan mengonversi PDF langsung di browser.</p>
             </div>
           </div>
 
@@ -26,7 +26,30 @@ export function renderFooter(): string {
 
         <div class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-500 text-[11px] dark:text-slate-300 text-center sm:text-left">
           <p>&copy; 2026 Andrianto Nur Iskandar. All rights reserved.</p>
-          <div class="flex flex-wrap items-center justify-center gap-4">
+          <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <nav aria-label="Tautan legal" class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <a
+                href="#/kebijakan-privasi"
+                data-legal-link="kebijakan-privasi"
+                class="min-h-[44px] inline-flex items-center px-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 underline underline-offset-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steelblue-500 rounded-lg"
+              >
+                Kebijakan Privasi
+              </a>
+              <a
+                href="#/syarat-layanan"
+                data-legal-link="syarat-layanan"
+                class="min-h-[44px] inline-flex items-center px-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 underline underline-offset-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steelblue-500 rounded-lg"
+              >
+                Syarat Layanan
+              </a>
+              <a
+                href="#/kebijakan-cookie"
+                data-legal-link="kebijakan-cookie"
+                class="min-h-[44px] inline-flex items-center px-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 underline underline-offset-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steelblue-500 rounded-lg"
+              >
+                Kebijakan Cookie
+              </a>
+            </nav>
             <button
               type="button"
               id="btn-open-feedback-footer"

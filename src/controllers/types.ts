@@ -1,4 +1,4 @@
-import type { ToolCategory, ToolInfo, UploadedFileItem } from '../types';
+import type { LegalPageId, ToolCategory, ToolInfo, UploadedFileItem } from '../types';
 import type { FeedbackModalState } from '../components/feedbackModal';
 import type { CompressionLevel } from '../tools/compress';
 import type { ImageToPdfOptions } from '../tools/jpgToPdf';
@@ -22,6 +22,7 @@ export interface AppResultDetails {
 
 export interface AppState {
   currentTool: ToolInfo | null;
+  currentLegalPage: LegalPageId | null;
   activeCategory: ToolCategory;
   files: UploadedFileItem[];
   isProcessing: boolean;

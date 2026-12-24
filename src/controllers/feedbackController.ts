@@ -44,6 +44,9 @@ export function bindFeedbackEvents(state: AppState, renderApp: () => void): void
   document
     .getElementById('btn-open-feedback-footer')
     ?.addEventListener('click', () => openFeedbackModal(state, renderApp));
+  document
+    .getElementById('btn-open-feedback-legal')
+    ?.addEventListener('click', () => openFeedbackModal(state, renderApp));
 
   if (!state.feedback.isOpen) return;
 
