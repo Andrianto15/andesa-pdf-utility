@@ -16,7 +16,7 @@ describe('Lint Configuration Verification', () => {
     expect(pkg.scripts).toBeDefined();
     expect(pkg.scripts.lint).toBe('eslint .');
     expect(pkg.scripts['lint:fix']).toBe('eslint . --fix');
-    expect(pkg.scripts['fix:lint']).toBe('npm run lint:fix');
+    expect(pkg.scripts['fix:lint']).toBe('pnpm run lint:fix');
   });
 
   test('package.json should include eslint devDependencies', () => {

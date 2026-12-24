@@ -20,10 +20,10 @@ describe('README Verification', () => {
   test('README.md should document essential developer scripts', () => {
     const readmeContent = fs.readFileSync(readmePath, 'utf8');
 
-    expect(readmeContent).toContain('npm run dev');
-    expect(readmeContent).toContain('npm run build');
-    expect(readmeContent).toContain('npm test');
-    expect(readmeContent).toContain('npm run lint');
+    expect(readmeContent).toContain('pnpm dev');
+    expect(readmeContent).toContain('pnpm build');
+    expect(readmeContent).toContain('pnpm test');
+    expect(readmeContent).toContain('pnpm lint');
   });
 
   test('README.md should include GitHub status badges', () => {

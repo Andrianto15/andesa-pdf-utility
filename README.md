@@ -71,7 +71,7 @@ Aplikasi web utilitas PDF _all-in-one_ yang **tanpa batas dan 100% free**. Pengo
 ### Prasyarat
 
 - Node.js (v18+)
-- npm atau pnpm
+- pnpm
 
 ### Instalasi & Menjalankan
 
@@ -85,7 +85,7 @@ Aplikasi web utilitas PDF _all-in-one_ yang **tanpa batas dan 100% free**. Pengo
 2. Pasang dependensi:
 
    ```bash
-   npm install
+   pnpm install
    ```
 
 3. Konfigurasi environment (opsional untuk menghubungkan ke backend microservice):
@@ -97,27 +97,27 @@ Aplikasi web utilitas PDF _all-in-one_ yang **tanpa batas dan 100% free**. Pengo
 4. Jalankan server pengembangan lokal:
 
    ```bash
-   npm run dev
+   pnpm dev
    ```
 
 5. Bangun dan pratinjau produksi:
 
    ```bash
-   npm run build
-   npm run preview
+   pnpm build
+   pnpm preview
    ```
 
 6. Jalankan unit test:
 
    ```bash
-   npm test
+   pnpm test
    ```
 
 7. Jalankan lint & autofix:
 
    ```bash
-   npm run lint
-   npm run lint:fix
+   pnpm lint
+   pnpm lint:fix
    ```
 
 ---
@@ -156,8 +156,8 @@ Jalankan service:
 
 ```bash
 cd server
-npm install
-npm start
+pnpm install
+pnpm start
 ```
 
 Server berjalan di `http://localhost:3001`.
