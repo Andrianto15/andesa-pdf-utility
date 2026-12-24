@@ -17,9 +17,9 @@ describe('Accessibility & Interface Hardening Verification', () => {
     expect(gridHtml).toContain('role="tab"');
     expect(gridHtml).toContain('aria-selected="true"');
 
-    // Tool cards accessibility
-    expect(gridHtml).toContain('role="button"');
-    expect(gridHtml).toContain('tabindex="0"');
+    // Tool cards accessibility (native button)
+    expect(gridHtml).toContain('<button');
+    expect(gridHtml).toContain('type="button"');
     expect(gridHtml).toContain('aria-label="Gabungkan PDF: Satukan beberapa file PDF menjadi satu dokumen utuh dengan urutan yang fleksibel."');
     expect(gridHtml).toContain('focus-visible:ring-2');
   });

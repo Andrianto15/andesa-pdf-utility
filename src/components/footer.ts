@@ -5,7 +5,7 @@ export function renderFooter(): string {
         <div class="flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
           <div class="flex flex-col sm:flex-row items-center gap-3">
             <div class="w-8 h-8 rounded-lg bg-steelblue-50 dark:bg-steelblue-950 text-steelblue-600 dark:text-steelblue-400 flex items-center justify-center flex-shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </div>
             <div>
               <p class="font-bold text-slate-800 dark:text-slate-200">Andesa PDF - Toolkit PDF Tanpa Batas & Free</p>
@@ -14,8 +14,7 @@ export function renderFooter(): string {
           </div>
 
           <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-slate-600 dark:text-slate-300 font-medium">
-            <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span class="text-emerald-700 dark:text-emerald-400">
               Tanpa Batas Kuota
             </span>
             <span>•</span>

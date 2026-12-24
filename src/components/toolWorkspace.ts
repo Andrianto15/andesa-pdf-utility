@@ -2,6 +2,10 @@ import { getToolIconSvg } from './toolGrid';
 import type { ToolInfo, UploadedFileItem } from '../types';
 import { formatBytes, escapeHtml } from '../utils/format';
 
+function isHybridServerTool(toolId: ToolInfo['id']): boolean {
+  return toolId === 'word-to-pdf' || toolId === 'pdf-to-word';
+}
+
 export function renderToolWorkspace(
   tool: ToolInfo,
   files: UploadedFileItem[],
@@ -25,16 +29,19 @@ export function renderToolWorkspace(
       <!-- Back Navigation Bar -->
       <div class="flex items-center justify-between mb-6">
         <button
+          type="button"
           id="btn-back-to-home"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors text-xs sm:text-sm font-semibold cursor-pointer border border-slate-200/80 dark:border-slate-700 shadow-xs min-h-[44px]"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
           <span>Kembali ke Katalog</span>
         </button>
 
         <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span class="text-xs font-medium text-slate-500 dark:text-slate-300">Proses Lokal di Memori</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">${
+            isHybridServerTool(tool.id) ? 'Engine Hybrid (Server / Browser)' : 'Proses Lokal di Browser'
+          }</span>
         </div>
       </div>
 
@@ -81,28 +88,29 @@ function renderUploadDropzone(tool: ToolInfo): string {
         aria-label="Pilih berkas dokumen"
       />
       <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-steelblue-50 dark:bg-steelblue-950/60 border border-steelblue-100 dark:border-steelblue-800 text-steelblue-600 dark:text-steelblue-400 mx-auto flex items-center justify-center mb-5 group-hover:scale-105 group-hover:bg-steelblue-100/70 transition-all duration-300 shadow-xs">
-        <svg class="w-8 h-8 sm:w-10 sm:h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        <svg class="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
       </div>
 
-      <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 mb-1.5">
+      <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 mb-1.5">
         Pilih atau Tarik File ke Sini
-      </h3>
+      </h2>
       <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-300 mb-6 max-w-md mx-auto">
         ${tool.multiple ? 'Dapat memilih beberapa file sekaligus.' : 'Pilih 1 file untuk diproses.'}
         Format didukung: <span class="text-steelblue-700 dark:text-steelblue-300 bg-steelblue-50 dark:bg-steelblue-950 px-2 py-0.5 rounded font-mono text-xs">${tool.accept}</span>
       </p>
 
       <button
+        type="button"
         id="btn-browse"
         class="px-6 py-3 rounded-xl bg-steelblue-600 hover:bg-steelblue-700 text-white font-semibold text-xs sm:text-sm shadow-xs hover:shadow-sm transition-all cursor-pointer inline-flex items-center gap-2 min-h-[44px]"
       >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
         Pilih File dari Perangkat
       </button>
 
       <div class="mt-8 pt-5 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-slate-500 dark:text-slate-300">
-        <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <span class="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
+          <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
           Tanpa Batas & Free
         </span>
         <span>•</span>
@@ -128,19 +136,19 @@ function renderToolControlPanel(
         <div class="flex items-center justify-between pb-5 border-b border-slate-100 dark:border-slate-700/60 mb-6">
           <div class="flex items-center gap-2.5">
             <span class="w-2.5 h-2.5 rounded-full bg-steelblue-600"></span>
-            <h3 class="font-bold text-slate-900 dark:text-slate-100 text-base sm:text-lg">Dokumen Siap Diproses (${files.length})</h3>
+            <h2 class="font-bold text-slate-900 dark:text-slate-100 text-base sm:text-lg">Dokumen Siap Diproses (${files.length})</h2>
           </div>
           ${
             tool.multiple
               ? `
-            <label class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer border border-slate-200 dark:border-slate-600 transition-colors inline-flex items-center gap-1.5 min-h-[40px]">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <label class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer border border-slate-200 dark:border-slate-600 transition-colors inline-flex items-center gap-1.5 min-h-[44px]">
+              <svg class="w-3.5 h-3.5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>Tambah File</span>
               <input type="file" id="file-add-more" class="hidden" accept="${tool.accept}" multiple aria-label="Tambah berkas dokumen tambahan" />
             </label>
           `
               : `
-            <button id="btn-clear-files" class="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold cursor-pointer min-h-[40px] px-2">Ganti File</button>
+            <button type="button" id="btn-clear-files" class="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold cursor-pointer min-h-[44px] px-2">Ganti File</button>
           `
           }
         </div>
@@ -173,6 +181,7 @@ function renderToolControlPanel(
         <!-- Action Button -->
         <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-end gap-3 sm:gap-4">
           <button
+            type="button"
             id="btn-reset-all"
             ${isProcessing ? 'disabled' : ''}
             class="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition-colors cursor-pointer disabled:opacity-50 min-h-[44px]"
@@ -180,12 +189,13 @@ function renderToolControlPanel(
             Batal
           </button>
           <button
+            type="button"
             id="btn-process-action"
             ${isProcessing ? 'disabled' : ''}
             class="px-6 sm:px-8 py-3 rounded-xl bg-steelblue-600 hover:bg-steelblue-700 text-white font-bold text-xs sm:text-sm shadow-xs hover:shadow-sm transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50 min-h-[44px]"
           >
             <span>${tool.actionText}</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
           </button>
         </div>
       </div>
@@ -237,14 +247,14 @@ function renderMergeControls(files: UploadedFileItem[]): string {
             </div>
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button data-move-up="${item.id}" aria-label="Geser ${escapeHtml(item.file.name)} ke atas" class="p-2 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-600 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" title="Geser ke Atas">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+            <button type="button" data-move-up="${item.id}" aria-label="Geser ${escapeHtml(item.file.name)} ke atas" class="p-2 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-600 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" title="Geser ke Atas">
+              <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
             </button>
-            <button data-move-down="${item.id}" aria-label="Geser ${escapeHtml(item.file.name)} ke bawah" class="p-2 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-600 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" title="Geser ke Bawah">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            <button type="button" data-move-down="${item.id}" aria-label="Geser ${escapeHtml(item.file.name)} ke bawah" class="p-2 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-600 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center" title="Geser ke Bawah">
+              <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
-            <button data-remove="${item.id}" aria-label="Hapus ${escapeHtml(item.file.name)}" class="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 transition-colors cursor-pointer border border-rose-200 dark:border-rose-800 min-h-[44px] min-w-[44px] flex items-center justify-center" title="Hapus">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <button type="button" data-remove="${item.id}" aria-label="Hapus ${escapeHtml(item.file.name)}" class="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 transition-colors cursor-pointer border border-rose-200 dark:border-rose-800 min-h-[44px] min-w-[44px] flex items-center justify-center" title="Hapus">
+              <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
             </button>
           </div>
         </div>
@@ -296,7 +306,7 @@ function renderSplitControls(file: UploadedFileItem): string {
           id="split-range-input"
           value="1"
           placeholder="Contoh: 1-3, 5"
-          class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-sm focus:border-steelblue-600 focus:outline-none min-h-[44px]"
+          class="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-sm focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500 focus:outline-none min-h-[44px]"
         />
         <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-1">Kosongkan atau ketik "1-${file.pageCount || 1}" untuk memilih semua halaman.</p>
       </div>
@@ -304,15 +314,15 @@ function renderSplitControls(file: UploadedFileItem): string {
       <!-- Thumbnails Grid -->
       <div>
         <div class="flex items-center justify-between mb-3">
-          <h5 class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Pilih Halaman Secara Visual</h5>
+          <h3 class="text-xs font-bold text-slate-700 dark:text-slate-300 tracking-[0.02em]">Pilih Halaman Secara Visual</h3>
           <div class="flex items-center gap-2 text-xs">
-            <button id="btn-select-all-pages" class="text-steelblue-600 dark:text-steelblue-400 hover:text-steelblue-700 dark:hover:text-steelblue-300 font-semibold cursor-pointer min-h-[44px] inline-flex items-center px-2 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">Pilih Semua</button>
+            <button type="button" id="btn-select-all-pages" class="text-steelblue-600 dark:text-steelblue-400 hover:text-steelblue-700 dark:hover:text-steelblue-300 font-semibold cursor-pointer min-h-[44px] inline-flex items-center px-2 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">Pilih Semua</button>
             <span class="text-slate-300 dark:text-slate-600">•</span>
-            <button id="btn-clear-pages" class="text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200 font-semibold cursor-pointer min-h-[44px] inline-flex items-center px-2 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">Reset</button>
+            <button type="button" id="btn-clear-pages" class="text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 font-semibold cursor-pointer min-h-[44px] inline-flex items-center px-2 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">Reset</button>
           </div>
         </div>
         <div id="split-thumbnails-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 max-h-96 overflow-y-auto p-2 bg-slate-100 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <div class="col-span-full py-8 text-center text-xs text-slate-500 dark:text-slate-300 animate-pulse">Memuat thumbnail halaman...</div>
+          <div class="col-span-full py-8 text-center text-xs text-slate-600 dark:text-slate-300">Memuat thumbnail halaman...</div>
         </div>
       </div>
     </div>
@@ -331,13 +341,13 @@ function renderCompressControls(file: UploadedFileItem): string {
       </div>
 
       <div>
-        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">Pilih Level Kompresi</label>
+        <label class="block text-xs font-bold tracking-[0.02em] text-slate-600 dark:text-slate-300 mb-3">Pilih Level Kompresi</label>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs min-h-[44px]">
             <input type="radio" name="compress-level" value="lossless" class="absolute top-4 right-4" />
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">Lossless</span>
-              <h5 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Teks Tetap Utuh</h5>
+              <span class="text-xs font-bold tracking-[0.02em] text-teal-700 dark:text-teal-400">Lossless</span>
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Teks Tetap Utuh</h3>
               <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Optimasi struktur objek tanpa rasterize gambar; teks tetap bisa diseleksi.</p>
             </div>
           </label>
@@ -345,26 +355,26 @@ function renderCompressControls(file: UploadedFileItem): string {
           <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs min-h-[44px]">
             <input type="radio" name="compress-level" value="extreme" class="absolute top-4 right-4" />
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Ekstrem</span>
-              <h5 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Ukuran Terkecil</h5>
-              <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Kualitas gambar rendah, kompresi maksimal (~60-80% hemat).</p>
+              <span class="text-xs font-bold tracking-[0.02em] text-amber-700 dark:text-amber-400">Ekstrem</span>
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Ukuran Terkecil</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Prioritas ukuran file terkecil dengan kualitas gambar lebih rendah.</p>
             </div>
           </label>
 
           <label class="relative p-5 rounded-2xl border-2 border-steelblue-600 dark:border-steelblue-500 bg-steelblue-50/50 dark:bg-steelblue-950/40 cursor-pointer flex flex-col justify-between transition-all group shadow-sm min-h-[44px]">
             <input type="radio" name="compress-level" value="recommended" checked class="absolute top-4 right-4" />
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-steelblue-700 dark:text-steelblue-300">Rekomendasi</span>
-              <h5 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Kualitas Bagus</h5>
-              <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Keseimbangan ideal antara keterbacaan teks dan ukuran (~40-60% hemat).</p>
+              <span class="text-xs font-bold tracking-[0.02em] text-steelblue-700 dark:text-steelblue-300">Rekomendasi</span>
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Kualitas Bagus</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Keseimbangan keterbacaan teks dan ukuran file.</p>
             </div>
           </label>
 
           <label class="relative p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 cursor-pointer flex flex-col justify-between transition-all group shadow-xs min-h-[44px]">
             <input type="radio" name="compress-level" value="light" class="absolute top-4 right-4" />
             <div>
-              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Ringan</span>
-              <h5 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Kualitas Tinggi</h5>
+              <span class="text-xs font-bold tracking-[0.02em] text-emerald-700 dark:text-emerald-400">Ringan</span>
+              <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">Kualitas Tinggi</h3>
               <p class="text-xs text-slate-500 dark:text-slate-300 mt-2">Penurunan ukuran moderat dengan kualitas visual nyaris identik.</p>
             </div>
           </label>
@@ -423,16 +433,16 @@ function renderJpgToPdfControls(files: UploadedFileItem[]): string {
 
       <!-- Images Preview Grid -->
       <div>
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">Daftar Gambar (${files.length})</p>
+        <p class="text-xs font-bold tracking-[0.02em] text-slate-600 dark:text-slate-300 mb-3">Daftar Gambar (${files.length})</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 max-h-80 overflow-y-auto p-2 bg-slate-100 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700">
           ${files
             .map(
               (item, idx) => `
             <div class="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 aspect-square flex flex-col items-center justify-center shadow-xs">
               <img src="${item.previewUrl || ''}" alt="Pratinjau berkas gambar ${idx + 1}" class="w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                <button data-remove-img="${item.id}" aria-label="Hapus gambar ${idx + 1}" class="p-2 rounded-lg bg-rose-600 text-white hover:bg-rose-500 transition-colors cursor-pointer" title="Hapus">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              <div class="absolute inset-0 bg-slate-900/60 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                <button type="button" data-remove-img="${item.id}" aria-label="Hapus gambar ${idx + 1}" class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-rose-600 text-white hover:bg-rose-500 transition-colors cursor-pointer" title="Hapus">
+                  <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 </button>
               </div>
               <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/80 text-[10px] text-white font-mono">${idx + 1}</span>
@@ -457,7 +467,7 @@ function renderSignControls(file: UploadedFileItem): string {
         <div class="flex items-center gap-2.5">
           <label for="sign-page-select" class="text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">Pilih Halaman Target:</label>
           <div class="relative inline-flex items-center">
-            <select id="sign-page-select" class="appearance-none pl-3 pr-8 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500/20 cursor-pointer min-h-[36px] transition-colors">
+            <select id="sign-page-select" class="appearance-none pl-3 pr-8 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:border-steelblue-600 focus:ring-2 focus:ring-steelblue-500 cursor-pointer min-h-[44px] transition-colors">
               ${Array.from({ length: file.pageCount || 1 }, (_, i) => `<option value="${i}">Halaman ${i + 1}</option>`).join('')}
             </select>
             <div class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center text-slate-500 dark:text-slate-300" aria-hidden="true">
@@ -472,15 +482,15 @@ function renderSignControls(file: UploadedFileItem): string {
         <div class="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-3">
-              <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Buat Tanda Tangan</h5>
+              <h3 class="text-xs font-bold tracking-[0.02em] text-slate-700 dark:text-slate-300">Buat Tanda Tangan</h3>
               <div class="flex items-center gap-1">
-                <button id="sign-color-black" aria-label="Pilih tinta hitam" class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors" title="Hitam">
+                <button type="button" id="sign-color-black" aria-label="Pilih tinta hitam" class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors" title="Hitam">
                   <span class="w-6 h-6 rounded-full bg-black border-2 border-steelblue-600 block"></span>
                 </button>
-                <button id="sign-color-blue" aria-label="Pilih tinta biru" class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors" title="Biru">
+                <button type="button" id="sign-color-blue" aria-label="Pilih tinta biru" class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors" title="Biru">
                   <span class="w-6 h-6 rounded-full bg-blue-600 border border-slate-300 dark:border-slate-600 block"></span>
                 </button>
-                <button id="sign-color-red" aria-label="Pilih tinta merah" class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors" title="Merah">
+                <button type="button" id="sign-color-red" aria-label="Pilih tinta merah" class="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors" title="Merah">
                   <span class="w-6 h-6 rounded-full bg-rose-600 border border-slate-300 dark:border-slate-600 block"></span>
                 </button>
               </div>
@@ -495,7 +505,7 @@ function renderSignControls(file: UploadedFileItem): string {
             </div>
 
             <div class="flex items-center justify-between mt-3">
-              <button id="btn-clear-signature" class="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold cursor-pointer min-h-[44px] flex items-center">Bersihkan Goresan</button>
+              <button type="button" id="btn-clear-signature" class="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold cursor-pointer min-h-[44px] flex items-center">Bersihkan Goresan</button>
               <label class="text-xs text-steelblue-600 dark:text-steelblue-400 hover:text-steelblue-700 dark:hover:text-steelblue-300 font-semibold cursor-pointer min-h-[44px] flex items-center">
                 Upload PNG / JPG
                 <input type="file" id="sign-upload-png" class="hidden" accept="image/png,image/jpeg" aria-label="Upload gambar tanda tangan format PNG atau JPG" />
@@ -504,15 +514,15 @@ function renderSignControls(file: UploadedFileItem): string {
           </div>
 
           <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-700/60">
-            <p class="text-xs text-slate-500 dark:text-slate-300">💡 Atur posisi kotak tanda tangan di halaman PDF sebelum klik terapkan.</p>
+            <p class="text-xs text-slate-500 dark:text-slate-300">Atur posisi kotak tanda tangan di halaman PDF sebelum klik terapkan.</p>
           </div>
         </div>
 
         <!-- Interactive PDF Page Placement Preview -->
         <div class="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col items-center">
-          <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 self-start mb-3">
+          <h3 class="text-xs font-bold tracking-[0.02em] text-slate-700 dark:text-slate-300 self-start mb-3">
             Preview & Posisikan Tanda Tangan
-          </h5>
+          </h3>
           <div id="sign-preview-wrapper" class="relative max-w-full overflow-hidden rounded-xl border border-slate-300 dark:border-slate-700 shadow-sm bg-white dark:bg-slate-900">
             <canvas id="sign-pdf-canvas" class="max-w-full block"></canvas>
             <!-- Draggable Signature Box Overlay -->
@@ -571,7 +581,7 @@ function renderPdfToMarkdownControls(file: UploadedFileItem): string {
       </div>
 
       <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-xs">
-        <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3">Opsi Optimasi Markdown</h5>
+        <h3 class="text-xs font-bold tracking-[0.02em] text-slate-700 dark:text-slate-300 mb-3">Opsi Optimasi Markdown</h3>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 hover:border-steelblue-300 dark:hover:border-steelblue-500 transition-colors cursor-pointer min-h-[44px]">
             <input type="checkbox" id="md-opt-smart-paragraphs" class="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-steelblue-600 focus:ring-steelblue-500 cursor-pointer" checked />
@@ -758,7 +768,7 @@ function renderOrganizeControls(file: UploadedFileItem): string {
       <p class="text-xs text-slate-500 dark:text-slate-300">Gunakan tombol pada setiap halaman untuk menggeser urutan, memutar 90°, atau menghapus halaman sebelum menyimpan.</p>
 
       <div id="organize-thumbnails-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[32rem] overflow-y-auto p-3 bg-slate-100 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-700">
-        <div class="col-span-full py-8 text-center text-xs text-slate-500 dark:text-slate-300 animate-pulse">Memuat thumbnail halaman...</div>
+        <div class="col-span-full py-8 text-center text-xs text-slate-600 dark:text-slate-300">Memuat thumbnail halaman...</div>
       </div>
     </div>
   `;
@@ -789,7 +799,7 @@ function renderHybridConversionControls(file: UploadedFileItem): string {
 }
 
 function renderResultView(
-  _tool: ToolInfo,
+  tool: ToolInfo,
   _blob: Blob,
   details?: {
     filename: string;
@@ -806,12 +816,16 @@ function renderResultView(
 
   return `
     <div class="p-6 sm:p-10 rounded-3xl bg-white dark:bg-slate-800/95 border border-emerald-200 dark:border-emerald-800 text-center shadow-md relative overflow-hidden">
-      <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center mb-5 shadow-xs">
-        <svg class="w-8 h-8 sm:w-10 sm:h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 mx-auto flex items-center justify-center mb-5 shadow-xs">
+        <svg class="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
       </div>
 
       <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 mb-2">Dokumen Berhasil Diproses!</h2>
-      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-300 mb-6">File Anda siap diunduh langsung tanpa pernah meninggalkan peramban.</p>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-300 mb-6">${
+        isHybridServerTool(tool.id)
+          ? 'File Anda siap diunduh.'
+          : 'File Anda siap diunduh langsung dari peramban.'
+      }</p>
 
       <!-- Details comparison if compression -->
       ${
@@ -820,13 +834,13 @@ function renderResultView(
         <div class="inline-flex flex-col items-center gap-2 mb-6">
           <div class="inline-flex items-center gap-4 sm:gap-6 px-5 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-sm">
             <div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-300 uppercase tracking-wider font-medium">Ukuran Awal</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-300 tracking-[0.02em] font-medium">Ukuran Awal</p>
               <p class="font-bold text-slate-700 dark:text-slate-300">${formatBytes(details.originalSize)}</p>
             </div>
-            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            <svg class="w-4 h-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             <div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-300 uppercase tracking-wider font-medium">Ukuran Baru</p>
-              <p class="font-bold text-emerald-600 dark:text-emerald-400">${formatBytes(details.newSize)}</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-300 tracking-[0.02em] font-medium">Ukuran Baru</p>
+              <p class="font-bold text-emerald-700 dark:text-emerald-400">${formatBytes(details.newSize)}</p>
             </div>
           </div>
           ${
@@ -846,7 +860,7 @@ function renderResultView(
         <div class="text-left mb-6 max-w-3xl mx-auto">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 dark:border-slate-700">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Pratinjau Markdown</span>
+              <span class="text-xs font-bold tracking-[0.02em] text-slate-600 dark:text-slate-300">Pratinjau Markdown</span>
               ${
                 details.pageCount !== undefined
                   ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-medium">${details.pageCount} Halaman</span>`
@@ -863,7 +877,7 @@ function renderResultView(
                   : ''
               }
             </div>
-            <button id="btn-copy-markdown" class="px-3 py-1.5 rounded-lg bg-steelblue-50 dark:bg-steelblue-950 hover:bg-steelblue-100 dark:hover:bg-steelblue-900 text-steelblue-700 dark:text-steelblue-300 text-xs font-semibold cursor-pointer border border-steelblue-200 dark:border-steelblue-800 transition-colors min-h-[44px] flex items-center justify-center">
+            <button type="button" id="btn-copy-markdown" class="px-3 py-1.5 rounded-lg bg-steelblue-50 dark:bg-steelblue-950 hover:bg-steelblue-100 dark:hover:bg-steelblue-900 text-steelblue-700 dark:text-steelblue-300 text-xs font-semibold cursor-pointer border border-steelblue-200 dark:border-steelblue-800 transition-colors min-h-[44px] flex items-center justify-center">
               Salin ke Clipboard
             </button>
           </div>
@@ -875,14 +889,16 @@ function renderResultView(
 
       <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
         <button
+          type="button"
           id="btn-download-result"
-          class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 transition-all cursor-pointer flex items-center justify-center gap-2 min-h-[44px]"
+          class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm sm:text-base shadow-md shadow-emerald-700/20 hover:shadow-emerald-700/30 transition-all cursor-pointer flex items-center justify-center gap-2 min-h-[44px]"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           <span>Unduh ${escapeHtml(filename)}</span>
         </button>
 
         <button
+          type="button"
           id="btn-process-another"
           class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm transition-colors cursor-pointer border border-slate-200 dark:border-slate-600 min-h-[44px]"
         >
