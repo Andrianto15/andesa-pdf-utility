@@ -125,7 +125,7 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
                 id="feedback-subject"
                 name="subject"
                 ${state.isSubmitting ? 'disabled' : ''}
-                class="w-full min-h-[44px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-3.5 pr-10 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-steelblue-500/30 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                class="w-full min-h-[44px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-3.5 pr-10 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-steelblue-500 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 ${subjectOptions}
               </select>
@@ -166,7 +166,7 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
               maxlength="${FEEDBACK_LIMITS.maxMessage}"
               placeholder="Ceritakan detail bug, fitur yang diharapkan, atau saran perbaikan..."
               ${state.isSubmitting ? 'disabled' : ''}
-              class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-steelblue-500/30 focus:border-steelblue-600 resize-y disabled:opacity-60 disabled:cursor-not-allowed"
+              class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-steelblue-500 focus:border-steelblue-600 resize-y disabled:opacity-60 disabled:cursor-not-allowed"
             >${escapeHtml(state.message)}</textarea>
             ${
               state.fieldErrors.message
@@ -188,7 +188,7 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
                 value="${escapeHtml(state.name)}"
                 placeholder="Nama Anda"
                 ${state.isSubmitting ? 'disabled' : ''}
-                class="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-steelblue-500/30 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                class="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-steelblue-500 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
               />
               ${
                 state.fieldErrors.name
@@ -209,7 +209,7 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
                 value="${escapeHtml(state.email)}"
                 placeholder="nama@email.com"
                 ${state.isSubmitting ? 'disabled' : ''}
-                class="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-steelblue-500/30 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                class="w-full min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-steelblue-500 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
               />
               ${
                 state.fieldErrors.email

@@ -1,7 +1,7 @@
 # Andesa PDF
 
 [![App Version](https://img.shields.io/github/package-json/v/Andrianto15/andesa-pdf-utility?color=2563EB&label=app%20version&logo=github)](https://github.com/Andrianto15/andesa-pdf-utility)
-[![NPM Version](https://img.shields.io/badge/npm-v0.2.5-CB3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/andesa-pdf)
+[![NPM Version](https://img.shields.io/badge/npm-v0.2.6-CB3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/andesa-pdf)
 [![License: MIT](https://img.shields.io/github/license/Andrianto15/andesa-pdf-utility?color=16A34A)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-141%20passed-16A34A?logo=jest&logoColor=white)](tests)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)

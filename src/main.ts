@@ -191,25 +191,14 @@ function bindEvents(): void {
     });
   });
 
-  // Tool Card Click & Keyboard Activation
+  // Tool Card Click Activation (native <button> handles Enter/Space natively)
   document.querySelectorAll('.tool-card').forEach((card) => {
-    const triggerTool = (target: HTMLElement) => {
+    card.addEventListener('click', (e) => {
+      const target = e.currentTarget as HTMLElement;
       const toolId = target.dataset.toolId as ToolId;
       const tool = TOOLS_LIST.find((t) => t.id === toolId);
       if (tool) {
         selectTool(tool);
-      }
-    };
-
-    card.addEventListener('click', (e) => {
-      triggerTool(e.currentTarget as HTMLElement);
-    });
-
-    card.addEventListener('keydown', (e) => {
-      const key = (e as KeyboardEvent).key;
-      if (key === 'Enter' || key === ' ') {
-        e.preventDefault();
-        triggerTool(e.currentTarget as HTMLElement);
       }
     });
   });
@@ -344,7 +333,7 @@ function bindFeedbackEvents(): void {
       website: state.feedback.website,
       context: {
         activeTool: state.currentTool?.id || 'home',
-        appVersion: '0.2.5',
+        appVersion: '0.2.6',
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '-',
       },
     });
@@ -820,18 +809,23 @@ async function bindSplitControls(): Promise<void> {
       for (let i = 1; i <= numPages; i++) {
         const pageIdx = i - 1;
         const thumbUrl = await renderPageThumbnail(pdfDoc, i, 160);
-        const card = document.createElement('div');
+        const card = document.createElement('button');
         const isChecked = state.splitSelectedPages.has(pageIdx);
 
-        card.className = `split-thumb-card relative rounded-xl border p-1 cursor-pointer transition-all ${
-          isChecked ? 'border-steelblue-500 bg-steelblue-500/10 shadow-md' : 'border-white/10 bg-white/5 opacity-70'
+        card.type = 'button';
+        card.setAttribute('aria-pressed', String(isChecked));
+        card.setAttribute('aria-label', `Pilih halaman ${i}`);
+        card.className = `split-thumb-card relative rounded-xl border p-1 cursor-pointer transition-all text-left w-full focus-visible:ring-2 focus-visible:ring-steelblue-500 focus:outline-none ${
+          isChecked
+            ? 'border-steelblue-600 dark:border-steelblue-400 bg-steelblue-50 dark:bg-steelblue-950/60 shadow-xs'
+            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
         }`;
         card.dataset.pageIndex = `${pageIdx}`;
         card.innerHTML = `
           <img src="${thumbUrl}" alt="Thumbnail halaman ${i}" class="w-full rounded-lg object-contain bg-white" />
           <div class="flex items-center justify-between mt-1 px-1 text-[11px]">
-            <span class="font-bold text-white">Hal. ${i}</span>
-            <input type="checkbox" ${isChecked ? 'checked' : ''} class="thumb-checkbox pointer-events-none" />
+            <span class="font-bold text-slate-900 dark:text-slate-100">Hal. ${i}</span>
+            <input type="checkbox" tabindex="-1" aria-hidden="true" ${isChecked ? 'checked' : ''} class="thumb-checkbox pointer-events-none" />
           </div>
         `;
 
@@ -853,7 +847,7 @@ async function bindSplitControls(): Promise<void> {
         grid.appendChild(card);
       }
     } catch (err: any) {
-      grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-400">Gagal render thumbnail: ${escapeHtml(err?.message || 'Error tidak diketahui')}</div>`;
+      grid.innerHTML = `<div class="col-span-full py-4 text-center text-xs text-rose-700 dark:text-rose-400">Gagal render thumbnail: ${escapeHtml(err?.message || 'Error tidak diketahui')}</div>`;
     }
   }
 }
@@ -866,12 +860,13 @@ function updateSplitThumbnailCheckboxes(): void {
     const isSelected = state.splitSelectedPages.has(pageIdx);
 
     if (cb) cb.checked = isSelected;
+    el.setAttribute('aria-pressed', String(isSelected));
     if (isSelected) {
-      el.classList.add('border-steelblue-500', 'bg-steelblue-500/10', 'shadow-md');
-      el.classList.remove('border-white/10', 'bg-white/5', 'opacity-70');
+      el.classList.add('border-steelblue-600', 'dark:border-steelblue-400', 'bg-steelblue-50', 'dark:bg-steelblue-950/60', 'shadow-xs');
+      el.classList.remove('border-slate-300', 'dark:border-slate-700', 'bg-white', 'dark:bg-slate-800');
     } else {
-      el.classList.remove('border-steelblue-500', 'bg-steelblue-500/10', 'shadow-md');
-      el.classList.add('border-white/10', 'bg-white/5', 'opacity-70');
+      el.classList.remove('border-steelblue-600', 'dark:border-steelblue-400', 'bg-steelblue-50', 'dark:bg-steelblue-950/60', 'shadow-xs');
+      el.classList.add('border-slate-300', 'dark:border-slate-700', 'bg-white', 'dark:bg-slate-800');
     }
   });
 }
@@ -1055,7 +1050,7 @@ async function bindSignControls(): Promise<void> {
         (p, idx) => `
       <div role="listitem" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs">
         <span class="font-medium text-slate-700 dark:text-slate-200">TTD #${idx + 1} • Halaman ${p.pageIndex + 1}</span>
-        <button type="button" data-remove-sign="${idx}" aria-label="Hapus tanda tangan ${idx + 1}" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer min-h-[36px]">
+        <button type="button" data-remove-sign="${idx}" aria-label="Hapus tanda tangan ${idx + 1}" class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer min-h-[44px]">
           Hapus
         </button>
       </div>

@@ -108,6 +108,9 @@ components:
 
 **Creative North Star: "The Precision Document Lab"**
 
+Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
+Design Read: Reading this as a client-side document utility suite for general and professional users, in a utilitarian minimalist lab style, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+
 Andesa PDF Utility operates as a fast, private, and secure client-side digital workstation for all document workflows. Designed with tactile surfaces, crisp micro-interactions, and clear feedback states, the interface delivers professional desktop-grade performance directly inside the browser without exposing private files to remote servers.
 
 The aesthetic blends clean Scandinavian minimalism with utilitarian precision. Elevated glass cards, restrained borders, and intentional accent pops maintain high scanability while reducing visual cognitive fatigue during extended PDF processing sessions.
