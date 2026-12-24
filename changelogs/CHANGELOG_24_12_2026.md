@@ -2,6 +2,17 @@
 
 ## Versi 0.2.6
 
+### Fitur Halaman Legal & Perbaikan Copywriting
+- **Routing & Tipe (`src/types/index.ts`, `src/utils/router.ts`, `src/controllers/types.ts`, `src/main.ts`)**:
+  - Menambahkan tipe `LegalPageId` serta helper `LEGAL_PAGE_IDS`, `parseLegalPageFromHash()`, dan `formatLegalHash()` untuk rute `#/kebijakan-privasi`, `#/syarat-layanan`, dan `#/kebijakan-cookie`.
+  - Menambahkan state `currentLegalPage`, fungsi `selectLegalPage()`, dan sinkronisasi event `hashchange` agar tautan langsung serta tombol Back/Forward browser berfungsi.
+- **Komponen Halaman Legal & Footer (`src/components/legalPage.ts`, `src/components/footer.ts`, `src/controllers/feedbackController.ts`)**:
+  - Menambahkan `renderLegalPage()` untuk Kebijakan Privasi, Syarat Layanan, dan Kebijakan Cookie mengikuti tema light/dark Andesa PDF, navigasi tab antar dokumen (`aria-current="page"`), dan tombol `#btn-open-feedback-legal` (`Kirim Pertanyaan`) ke modal masukan.
+  - Menambahkan `<nav aria-label="Tautan legal">` pada footer dengan target sentuh minimum `44px`.
+  - Memperbaiki copywriting hasil audit `antislop-copywriting` pada halaman legal (kalimat aktif, hapus vague quantifier/jargon/duplikasi/filler) dan memperjelas subteks footer.
+- **Pengujian (`tests/legal.test.ts`)**:
+  - Menambahkan unit test untuk helper routing legal, tautan footer, dan render ketiga halaman legal (`25 test suites, 176 tests passed`).
+
 ### Perbaikan Audit Kualitas Kode, Keamanan & Performa
 - **Integritas Data Kompresi & Buffer Worker (`src/tools/compress.ts`, `src/utils/pdf.ts`)**:
   - Mengembalikan objek `file` asli saat `keptOriginal: true` agar fallback kompresi tidak menghasilkan PDF 0 byte ketika `ArrayBuffer` di-detach oleh Web Worker.
