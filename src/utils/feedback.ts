@@ -8,9 +8,9 @@ export interface FeedbackCategoryOption {
 }
 
 export const FEEDBACK_CATEGORY_OPTIONS: FeedbackCategoryOption[] = [
-  { id: 'bug', label: 'Bug' },
-  { id: 'feature', label: 'Saran Fitur Baru' },
-  { id: 'enhancement', label: 'Enhancement' },
+  { id: 'bug', label: 'Laporan Bug' },
+  { id: 'feature', label: 'Saran Fitur' },
+  { id: 'enhancement', label: 'Peningkatan' },
   { id: 'privacy', label: 'Privasi & Keamanan' },
   { id: 'other', label: 'Lainnya' },
 ];
@@ -178,7 +178,7 @@ export async function submitFeedback(
 
     return {
       ok: true,
-      message: body.message || 'Terima kasih! Masukan Anda berhasil dikirim.',
+      message: body.message || 'Terima kasih, masukan Anda berhasil dikirim.',
     };
   } catch {
     return {

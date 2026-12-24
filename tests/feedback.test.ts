@@ -247,9 +247,9 @@ describe('Feedback Feature - Frontend & Backend', () => {
       expect(html).toContain('aria-labelledby="feedback-modal-title"');
       expect(html).toContain('id="feedback-faq-details"');
       expect(html).toContain('Bantuan cepat &amp; info privasi');
-      expect(html).toContain('Bug');
-      expect(html).toContain('Saran Fitur Baru');
-      expect(html).toContain('Enhancement');
+      expect(html).toContain('Laporan Bug');
+      expect(html).toContain('Saran Fitur');
+      expect(html).toContain('Peningkatan');
       expect(html).toContain('Privasi &amp; Keamanan');
       expect(html).toContain('Lainnya');
       expect(html).toContain('for="feedback-subject"');

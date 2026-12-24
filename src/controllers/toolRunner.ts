@@ -186,8 +186,8 @@ export async function executeToolAction(state: AppState, renderApp: () => void):
     }
 
     state.progressPercent = 100;
-    state.progressText = 'Selesai!';
-    showToast('Proses selesai dengan sukses!', 'success');
+    state.progressText = 'Selesai';
+    showToast('Dokumen berhasil diproses.', 'success');
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat memproses dokumen';
     showToast(msg, 'error');

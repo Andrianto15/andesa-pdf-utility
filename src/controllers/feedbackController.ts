@@ -150,7 +150,7 @@ export function bindFeedbackEvents(state: AppState, renderApp: () => void): void
     if (result.ok) {
       resetFeedbackForm(state);
       renderApp();
-      showToast(result.message || 'Terima kasih! Masukan Anda berhasil dikirim.', 'success');
+      showToast(result.message || 'Terima kasih, masukan Anda berhasil dikirim.', 'success');
     } else {
       state.feedback.isSubmitting = false;
       state.feedback.submitError = result.error || 'Gagal mengirim masukan. Silakan coba lagi.';

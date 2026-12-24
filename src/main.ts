@@ -317,14 +317,14 @@ function bindWorkspaceEvents(): void {
   document.getElementById('btn-download-result')?.addEventListener('click', () => {
     if (state.resultBlob && state.resultDetails) {
       downloadBlob(state.resultBlob, state.resultDetails.filename);
-      showToast('Unduhan berkas dimulai!', 'success');
+      showToast('Unduhan berkas dimulai.', 'success');
     }
   });
 
   document.getElementById('btn-copy-markdown')?.addEventListener('click', () => {
     if (state.resultDetails?.markdownText) {
       navigator.clipboard.writeText(state.resultDetails.markdownText);
-      showToast('Markdown berhasil disalin ke clipboard!', 'success');
+      showToast('Markdown berhasil disalin ke clipboard.', 'success');
     }
   });
 

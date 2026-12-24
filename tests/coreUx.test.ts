@@ -138,7 +138,7 @@ describe('Core UX Upgrade #2', () => {
       expect(html).toContain('id="btn-add-sign-placement"');
       expect(html).toContain('id="sign-placements-list"');
       expect(html).toContain('accept="image/png,image/jpeg"');
-      expect(html).toContain('Upload PNG / JPG');
+      expect(html).toContain('Unggah PNG / JPG');
       expect(html).not.toContain('text-slate-400');
     });
 

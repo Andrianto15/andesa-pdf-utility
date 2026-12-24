@@ -60,7 +60,7 @@ describe('Steel Blue Theme Palette & Harmonization Verification', () => {
     const gridHtml = renderToolGrid('all');
 
     expect(headerHtml).toContain('bg-steelblue-600');
-    expect(headerHtml).toContain('text-steelblue-700');
+    expect(headerHtml).toContain('group-hover:bg-steelblue-700');
     expect(headerHtml).not.toContain('indigo');
 
     expect(heroHtml).toContain('text-steelblue-600');
