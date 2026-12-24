@@ -1,6 +1,7 @@
 import {
   FEEDBACK_CATEGORY_OPTIONS,
   FEEDBACK_LIMITS,
+  FEEDBACK_SUBJECT_OPTIONS,
   type FeedbackCategory,
 } from '../utils/feedback';
 import { escapeHtml } from '../utils/format';
@@ -8,6 +9,7 @@ import { escapeHtml } from '../utils/format';
 export interface FeedbackModalState {
   isOpen: boolean;
   category: FeedbackCategory;
+  subject: string;
   message: string;
   name: string;
   email: string;
@@ -42,6 +44,10 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
   }).join('');
 
   const messageCount = state.message.length;
+  const subjectOptions = (FEEDBACK_SUBJECT_OPTIONS[state.category] || []).map((opt) => {
+    const isSelected = state.subject === opt;
+    return `<option value="${escapeHtml(opt)}"${isSelected ? ' selected' : ''}>${escapeHtml(opt)}</option>`;
+  }).join('');
 
   return `
     <div
@@ -59,10 +65,10 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
         <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 id="feedback-modal-title" class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Kirim Masukan
+              Hubungi Kami &amp; Masukan
             </h2>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-300 mt-1">
-              Laporkan bug, ajukan fitur baru, atau saran peningkatan.
+              Laporkan kendala teknis, tanyakan privasi, atau kirim saran fitur.
             </p>
           </div>
           <button
@@ -81,12 +87,26 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
           </button>
         </div>
 
+        <details
+          id="feedback-faq-details"
+          class="mt-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60"
+        >
+          <summary class="min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steelblue-500 rounded-xl">
+            <span>Bantuan cepat &amp; info privasi (cek sebelum mengirim)</span>
+          </summary>
+          <ul class="px-3.5 pb-3.5 pt-1 space-y-1.5 text-xs text-slate-600 dark:text-slate-300 list-disc list-inside">
+            <li>Dokumen PDF diproses di browser dan tidak pernah ikut terkirim lewat form ini.</li>
+            <li>Konversi Word presisi di server langsung menghapus file sementara setelah selesai.</li>
+            <li>Andesa PDF 100% gratis, tanpa akun, dan tanpa batasan kuota.</li>
+          </ul>
+        </details>
+
         <form id="feedback-form" novalidate class="mt-4 space-y-4">
           <fieldset class="space-y-2">
             <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200">
               Kategori <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
             </legend>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               ${categoryButtons}
             </div>
             ${
@@ -95,6 +115,40 @@ export function renderFeedbackModal(state: FeedbackModalState): string {
                 : ''
             }
           </fieldset>
+
+          <div class="space-y-1.5">
+            <label for="feedback-subject" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Topik Spesifik
+            </label>
+            <div class="relative">
+              <select
+                id="feedback-subject"
+                name="subject"
+                ${state.isSubmitting ? 'disabled' : ''}
+                class="w-full min-h-[44px] appearance-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-3.5 pr-10 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-steelblue-500/30 focus:border-steelblue-600 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                ${subjectOptions}
+              </select>
+              <svg
+                class="pointer-events-none absolute inset-y-0 right-3.5 my-auto w-4 h-4 text-slate-500 dark:text-slate-300"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </div>
+            ${
+              state.fieldErrors.subject
+                ? `<p class="text-xs text-rose-600 dark:text-rose-400 font-medium">${escapeHtml(state.fieldErrors.subject)}</p>`
+                : ''
+            }
+          </div>
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">

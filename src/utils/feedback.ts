@@ -1,6 +1,6 @@
 import { getBackendUrl } from './config';
 
-export type FeedbackCategory = 'bug' | 'feature' | 'enhancement';
+export type FeedbackCategory = 'bug' | 'feature' | 'enhancement' | 'privacy' | 'other';
 
 export interface FeedbackCategoryOption {
   id: FeedbackCategory;
@@ -11,11 +11,48 @@ export const FEEDBACK_CATEGORY_OPTIONS: FeedbackCategoryOption[] = [
   { id: 'bug', label: 'Bug' },
   { id: 'feature', label: 'Saran Fitur Baru' },
   { id: 'enhancement', label: 'Enhancement' },
+  { id: 'privacy', label: 'Privasi & Keamanan' },
+  { id: 'other', label: 'Lainnya' },
 ];
+
+export const FEEDBACK_SUBJECT_OPTIONS: Record<FeedbackCategory, string[]> = {
+  bug: [
+    'Konversi gagal atau hasil rusak',
+    'Tampilan atau UI bermasalah',
+    'Proses lambat atau macet',
+    'Kendala teknis lainnya',
+  ],
+  feature: [
+    'Permintaan tool PDF baru',
+    'Opsi pengaturan baru pada tool',
+    'Saran fitur lainnya',
+  ],
+  enhancement: [
+    'Perbaikan alur pengguna (UX)',
+    'Peningkatan performa',
+    'Perbaikan dokumentasi atau teks',
+    'Peningkatan lainnya',
+  ],
+  privacy: [
+    'Pertanyaan privasi & penyimpanan file',
+    'Laporan celah keamanan',
+    'Privasi & keamanan lainnya',
+  ],
+  other: [
+    'Pertanyaan cara penggunaan',
+    'Kolaborasi atau lisensi',
+    'Lainnya',
+  ],
+};
+
+export function getDefaultSubjectForCategory(category: FeedbackCategory): string {
+  return FEEDBACK_SUBJECT_OPTIONS[category][0];
+}
 
 export const FEEDBACK_LIMITS = {
   minMessage: 10,
   maxMessage: 2000,
+  maxSubject: 120,
   maxName: 100,
   maxEmail: 254,
 } as const;
@@ -28,6 +65,7 @@ export interface FeedbackContext {
 
 export interface FeedbackInput {
   category: FeedbackCategory | string;
+  subject?: string;
   message: string;
   name?: string;
   email?: string;
@@ -36,6 +74,7 @@ export interface FeedbackInput {
 
 export interface FeedbackPayload {
   category: FeedbackCategory;
+  subject?: string;
   message: string;
   name: string;
   email: string;
@@ -66,6 +105,13 @@ export function validateFeedbackInput(input: FeedbackInput): FeedbackValidationR
 
   if (!VALID_CATEGORIES.has(input.category)) {
     errors.category = 'Pilih salah satu kategori masukan.';
+  }
+
+  const rawSubject = input.subject || '';
+  if (hasHeaderInjection(rawSubject)) {
+    errors.subject = 'Topik tidak boleh mengandung baris baru.';
+  } else if (rawSubject.trim().length > FEEDBACK_LIMITS.maxSubject) {
+    errors.subject = `Topik maksimal ${FEEDBACK_LIMITS.maxSubject} karakter.`;
   }
 
   const trimmedMessage = (input.message || '').trim();

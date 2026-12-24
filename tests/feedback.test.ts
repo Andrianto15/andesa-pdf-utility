@@ -56,6 +56,40 @@ describe('Feedback Feature - Frontend & Backend', () => {
       expect(full.valid).toBe(true);
     });
 
+    test('menerima masukan valid dengan kategori baru dan topik spesifik', () => {
+      const privacy = validateFeedbackInput({
+        category: 'privacy',
+        subject: 'Laporan celah keamanan',
+        message: 'Saya menemukan potensi masalah keamanan pada header.',
+      });
+      expect(privacy.valid).toBe(true);
+
+      const other = validateFeedbackInput({
+        category: 'other',
+        subject: 'Kolaborasi atau lisensi',
+        message: 'Ingin menanyakan detail penggunaan lisensi MIT.',
+      });
+      expect(other.valid).toBe(true);
+    });
+
+    test('menolak topik terlalu panjang dan header injection newline', () => {
+      const tooLongSubject = validateFeedbackInput({
+        category: 'bug',
+        subject: 'a'.repeat(121),
+        message: 'Pesan cukup panjang untuk validasi.',
+      });
+      expect(tooLongSubject.valid).toBe(false);
+      expect(tooLongSubject.errors.subject).toBeDefined();
+
+      const injectedSubject = validateFeedbackInput({
+        category: 'bug',
+        subject: 'Konversi\r\nBcc: evil@example.com',
+        message: 'Pesan cukup panjang untuk validasi.',
+      });
+      expect(injectedSubject.valid).toBe(false);
+      expect(injectedSubject.errors.subject).toBeDefined();
+    });
+
     test('menolak kategori invalid dan pesan terlalu pendek/panjang', () => {
       const badCat = validateFeedbackInput({
         category: 'spam',
@@ -175,6 +209,7 @@ describe('Feedback Feature - Frontend & Backend', () => {
     const baseState: FeedbackModalState = {
       isOpen: true,
       category: 'bug',
+      subject: 'Konversi gagal atau hasil rusak',
       message: '',
       name: '',
       email: '',
@@ -201,7 +236,7 @@ describe('Feedback Feature - Frontend & Backend', () => {
       expect(renderFeedbackModal({ ...baseState, isOpen: false })).toBe('');
     });
 
-    test('modal memenuhi aksesibilitas, 3 kategori, honeypot, dan bebas em dash', () => {
+    test('modal memenuhi aksesibilitas, 5 kategori, dropdown topik, FAQ, honeypot, dan bebas em dash', () => {
       const html = renderFeedbackModal({
         ...baseState,
         submitError: 'Server sedang sibuk.',
@@ -210,9 +245,16 @@ describe('Feedback Feature - Frontend & Backend', () => {
       expect(html).toContain('role="dialog"');
       expect(html).toContain('aria-modal="true"');
       expect(html).toContain('aria-labelledby="feedback-modal-title"');
+      expect(html).toContain('id="feedback-faq-details"');
+      expect(html).toContain('Bantuan cepat &amp; info privasi');
       expect(html).toContain('Bug');
       expect(html).toContain('Saran Fitur Baru');
       expect(html).toContain('Enhancement');
+      expect(html).toContain('Privasi &amp; Keamanan');
+      expect(html).toContain('Lainnya');
+      expect(html).toContain('for="feedback-subject"');
+      expect(html).toContain('id="feedback-subject"');
+      expect(html).toContain('Konversi gagal atau hasil rusak');
       expect(html).toContain('for="feedback-message"');
       expect(html).toContain('for="feedback-name"');
       expect(html).toContain('for="feedback-email"');
@@ -222,6 +264,14 @@ describe('Feedback Feature - Frontend & Backend', () => {
       expect(html).toContain('Server sedang sibuk.');
       expect(html).toContain('rounded-t-2xl sm:rounded-2xl');
       expect(html).not.toContain('—');
+
+      const privacyHtml = renderFeedbackModal({
+        ...baseState,
+        category: 'privacy',
+        subject: 'Laporan celah keamanan',
+      });
+      expect(privacyHtml).toContain('Pertanyaan privasi &amp; penyimpanan file');
+      expect(privacyHtml).toContain('value="Laporan celah keamanan" selected');
     });
   });
 
@@ -256,6 +306,28 @@ describe('Feedback Feature - Frontend & Backend', () => {
         email: 'evil@example.com\r\nBcc: victim@example.com',
       });
       expect(injected.ok).toBe(false);
+
+      const injectedSubject = validateFeedbackPayload({
+        category: 'privacy',
+        subject: 'Topik\r\nBcc: evil@example.com',
+        message: 'Pesan cukup panjang untuk test',
+      });
+      expect(injectedSubject.ok).toBe(false);
+
+      const longSubject = validateFeedbackPayload({
+        category: 'other',
+        subject: 'x'.repeat(121),
+        message: 'Pesan cukup panjang untuk test',
+      });
+      expect(longSubject.ok).toBe(false);
+
+      const withSubject = validateFeedbackPayload({
+        category: 'privacy',
+        subject: 'Laporan celah keamanan',
+        message: 'Menemukan potensi celah di endpoint.',
+      });
+      expect(withSubject.ok).toBe(true);
+      expect(withSubject.data.subject).toBe('Laporan celah keamanan');
     });
 
     test('createRateLimiter membatasi 5 request per window dan reset setelah window habis', () => {
@@ -285,6 +357,7 @@ describe('Feedback Feature - Frontend & Backend', () => {
       const withEmail = formatFeedbackEmail(
         {
           category: 'bug',
+          subject: 'Konversi gagal atau hasil rusak',
           message: 'Error saat split halaman.',
           name: 'Rian',
           email: 'rian@example.com',
@@ -294,16 +367,18 @@ describe('Feedback Feature - Frontend & Backend', () => {
         new Date('2026-12-23T07:00:00.000Z')
       );
 
-      expect(withEmail.subject).toBe('[Andesa PDF][Bug] Masukan Baru');
+      expect(withEmail.subject).toBe('[Andesa PDF][Bug] Konversi gagal atau hasil rusak');
       expect(withEmail.to).toBe('owner@example.com');
       expect(withEmail.from).toBe('sender@example.com');
       expect(withEmail.replyTo).toBe('rian@example.com');
+      expect(withEmail.text).toContain('Topik        : Konversi gagal atau hasil rusak');
       expect(withEmail.text).toContain('Error saat split halaman.');
       expect(withEmail.html).toBeUndefined();
 
       const withoutEmail = formatFeedbackEmail(
         {
           category: 'enhancement',
+          subject: '',
           message: 'Tambahkan mode compact.',
           name: '',
           email: '',
@@ -311,6 +386,8 @@ describe('Feedback Feature - Frontend & Backend', () => {
         },
         config
       );
+      expect(withoutEmail.subject).toBe('[Andesa PDF][Enhancement] Masukan Baru');
+      expect(withoutEmail.text).toContain('Topik        : -');
       expect(withoutEmail.replyTo).toBeUndefined();
       expect(withoutEmail.text).toContain('Anonim');
     });
