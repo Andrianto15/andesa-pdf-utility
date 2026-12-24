@@ -288,6 +288,9 @@ export function createFeedbackHandler({
         port: smtpConfig.port,
         secure: smtpConfig.secure,
         auth: smtpConfig.auth,
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
       });
 
       const mailOptions = formatFeedbackEmail(validation.data, smtpConfig);

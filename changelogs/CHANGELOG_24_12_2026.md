@@ -2,6 +2,24 @@
 
 ## Versi 0.2.7
 
+### Perbaikan Hasil Security Audit (HIGH, MEDIUM, LOW)
+- **Upgrade `multer` ke v2 (`server/package.json`, `server/pnpm-lock.yaml`)**:
+  - Meng-upgrade `multer` dari `1.4.5-lts.2` ke `2.5.0` untuk menutup kerentanan DoS multipart stream (CVE-2025-7338 & CVE-2025-48997).
+- **Mitigasi SSRF/LFI/Macro & Fail-Closed ZIP Bomb (`server/src/index.js`)**:
+  - Memperketat `inspectZipBufferLimits()` dan `inspectZipFileLimits()` menjadi fail-closed saat berkas `< 22` byte, EOCD tidak ditemukan, atau jumlah entri Central Directory terpotong.
+  - Memvalidasi ukuran hasil dekompresi aktual menggunakan `zlib.inflateRawSync(..., { maxOutputLength })` (bukan mempercayai header `uncompressedSize` di Central Directory) serta menolak metode kompresi selain stored/deflate.
+  - Menolak arsip `.docx` yang memuat `vbaProject.bin`, relasi eksternal (`TargetMode="External"` / skema `http`/`https`/`ftp`/`file`/`smb`/`ldap`), serta `<w:altChunk>`, `INCLUDETEXT`, `INCLUDEPICTURE`, `DDEAUTO`, atau URI `file://` di dalam XML.
+  - Menambahkan `prepareSafeLibreOfficeProfile()` untuk menanam `registrymodifications.xcu` (`MacroSecurityLevel = 3`, `LinkUpdateMode = 0`, `LoadPrinter = false`) pada profil LibreOffice terisolasi sebelum konversi.
+- **CORS, `/api/health`, & SMTP Timeout (`server/src/index.js`, `server/src/feedback.js`, `docker-compose.yml`)**:
+  - Menonaktifkan `credentials: false` pada CORS dan mengembalikan `origin: '*'` langsung jika wildcard aktif agar tidak merefleksikan `Origin` sembarang dengan credentials.
+  - Menghapus field `libreofficePath` dari respons `GET /api/health`.
+  - Menambahkan `connectionTimeout`, `greetingTimeout`, dan `socketTimeout` eksplisit pada `nodemailer.createTransport()`.
+  - Menaikkan ukuran `tmpfs` `/tmp` di `docker-compose.yml` dari `256m` menjadi `512m` serta menambahkan catatan isolasi egress jaringan LibreOffice untuk produksi.
+- **Hardening CSP Frontend (`public/theme-init.js`, `index.html`, `vite.config.ts`)**:
+  - Memindahkan inline theme initialization script ke `public/theme-init.js`, menghapus `'unsafe-inline'` dari `script-src`, menambahkan `form-action 'self'`, dan menghapus `ws: wss:` dari CSP produksi (disuntikkan hanya saat `command === 'serve'` di `vite.config.ts`).
+- **Pengujian (`tests/serverSecurity.test.ts`, `tests/security.test.ts`)**:
+  - Menambahkan regression test untuk `inspectZipBufferLimits()` (fail-closed, spoofed size, external rels, XML berbahaya, VBA macro), `prepareSafeLibreOfficeProfile()`, header CORS & `/api/health`, versi `multer`, serta CSP & `public/theme-init.js`.
+
 ### Audit & Perbaikan Copywriting (`antislop-copywriting`)
 - **Penghapusan pengulangan & badge dekoratif (`index.html`, `src/components/header.ts`, `src/components/hero.ts`, `src/components/footer.ts`, `src/tools/index.ts`, `src/components/toolWorkspace.ts`)**:
   - Menghapus badge `Tanpa Batas` dan `Tanpa Batas & Free` di header serta menyederhanakan subjudul header menjadi `Alat PDF di Browser`.

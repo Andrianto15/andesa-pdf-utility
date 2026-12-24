@@ -10,7 +10,7 @@ function getBackendOrigin(backendUrl?: string): string | null {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const backendOrigin = getBackendOrigin(env.VITE_BACKEND_URL);
 
@@ -20,12 +20,19 @@ export default defineConfig(({ mode }) => {
       {
         name: 'inject-backend-csp-origin',
         transformIndexHtml(html) {
-          if (!backendOrigin || backendOrigin === 'http://localhost:3001') {
+          const extras: string[] = [];
+          if (backendOrigin && backendOrigin !== 'http://localhost:3001') {
+            extras.push(backendOrigin);
+          }
+          if (command === 'serve') {
+            extras.push('ws:', 'wss:');
+          }
+          if (extras.length === 0) {
             return html;
           }
           return html.replace(
             "connect-src 'self' http://localhost:3001",
-            `connect-src 'self' http://localhost:3001 ${backendOrigin}`
+            `connect-src 'self' http://localhost:3001 ${extras.join(' ')}`
           );
         },
       },
