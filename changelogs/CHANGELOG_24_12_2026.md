@@ -1,5 +1,24 @@
 # Changelog - 24-12-2026
 
+## Versi 0.2.7
+
+### Hardening Keamanan Backend & Docker (Anti-Spam, Anti-DoS, Anti-Eksploitasi)
+- **Rilis & Versi (`package.json`, `src/controllers/feedbackController.ts`, `README.md`)**:
+  - Menaikkan versi aplikasi dari `0.2.6` ke `0.2.7`.
+- **Rate Limiter Hard Cap (`server/src/feedback.js`)**:
+  - Menambahkan parameter `maxEntries` (default `10000`) pada `createRateLimiter()` dengan pemangkasan entri kedaluwarsa dan eviksi key tertua saat batas tercapai untuk mencegah memory exhaustion dari flood banyak IP.
+- **Proteksi Endpoint Konversi & Isolasi Proses (`server/src/index.js`)**:
+  - Menonaktifkan `x-powered-by` dan menambahkan security headers global (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+  - Memasang rate limiter per IP pada `/api/convert/*` (default 20 req / 15 menit) dan `/api/health` (default 60 req / menit) melalui `createRateLimitMiddleware()`.
+  - Memindahkan reservasi slot `activeConversions` ke middleware sebelum `upload.single('file')` dan mengganti `multer.memoryStorage()` ke `multer.diskStorage()` dengan pembersihan file temp di `finally` dan global error handler agar upload paralel tidak memicu OOM.
+  - Menambahkan validasi batas arsip DOCX (`inspectZipBufferLimits()` / `inspectZipFileLimits()`) untuk menahan zip bomb (maks 2.000 entri, 200MB uncompressed, menolak ZIP64) serta batas ukuran output konversi 100MB.
+  - Mensanitasi environment variable proses LibreOffice lewat `buildSafeLibreOfficeEnv()` (tanpa meneruskan `SMTP_*` atau secret lain) dan menambahkan `killSignal: 'SIGKILL'` serta `maxBuffer: 1MB`.
+  - Menambahkan timeout HTTP server (`headersTimeout: 15s`, `requestTimeout: 90s`, `keepAliveTimeout: 10s`) untuk mitigasi Slowloris.
+- **Hardening Container (`docker-compose.yml`)**:
+  - Mengikat port default ke `127.0.0.1:3001:3001` (`BIND_HOST`), menambahkan `read_only: true`, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `tmpfs` `/tmp` berbatas `256m`, serta resource limits (`mem_limit`, `memswap_limit`, `cpus`, `pids_limit`).
+- **Pengujian (`tests/serverSecurity.test.ts`)**:
+  - Menambahkan unit/integrasi test untuk `buildSafeLibreOfficeEnv()`, cap `maxEntries`, `inspectZipBufferLimits()`, `createRateLimitMiddleware()`, security headers, cleanup slot `activeConversions`, serta pemeriksaan statis `server/src/index.js` dan `docker-compose.yml`.
+
 ## Versi 0.2.6
 
 ### Fitur Halaman Legal & Perbaikan Copywriting
