@@ -1,6 +1,6 @@
 import './style.css';
 import { TOOLS_LIST } from './tools';
-import type { ToolCategory, ToolId, ToolInfo, UploadedFileItem } from './types';
+import type { LegalPageId, ToolCategory, ToolId, ToolInfo, UploadedFileItem } from './types';
 import {
   formatBytes,
   downloadBlob,
@@ -14,6 +14,7 @@ import { renderHero } from './components/hero';
 import { renderToolGrid } from './components/toolGrid';
 import { renderToolWorkspace } from './components/toolWorkspace';
 import { renderFooter } from './components/footer';
+import { renderLegalPage } from './components/legalPage';
 import { renderFeedbackModal } from './components/feedbackModal';
 import { getDefaultSubjectForCategory } from './utils/feedback';
 import { parsePageRangeString } from './tools/split';
@@ -21,7 +22,12 @@ import type { CompressionLevel } from './tools/compress';
 import { checkBackendHealth } from './tools/wordToPdf';
 import type { WatermarkOptions } from './tools/watermark';
 import type { PageRotation } from './tools/organize';
-import { parseToolIdFromHash, formatToolHash } from './utils/router';
+import {
+  parseToolIdFromHash,
+  formatToolHash,
+  parseLegalPageFromHash,
+  formatLegalHash,
+} from './utils/router';
 import { DEFAULT_SIGN_BOX_NORM, type AppState } from './controllers/types';
 import { bindFeedbackEvents, closeFeedbackModal } from './controllers/feedbackController';
 import { bindSignControls } from './controllers/signController';
@@ -29,6 +35,7 @@ import { executeToolAction } from './controllers/toolRunner';
 
 const state: AppState = {
   currentTool: null,
+  currentLegalPage: null,
   activeCategory: 'all',
   files: [],
   isProcessing: false,
@@ -93,7 +100,9 @@ function renderApp(): void {
               state.resultBlob,
               state.resultDetails
             )
-          : `
+          : state.currentLegalPage
+            ? renderLegalPage(state.currentLegalPage)
+            : `
             ${renderHero()}
             ${renderToolGrid(state.activeCategory)}
           `
@@ -152,6 +161,16 @@ function bindEvents(): void {
     });
   });
 
+  document.querySelectorAll<HTMLAnchorElement>('[data-legal-link]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const pageId = link.dataset.legalLink as LegalPageId | undefined;
+      if (pageId) {
+        e.preventDefault();
+        selectLegalPage(pageId);
+      }
+    });
+  });
+
   if (state.currentTool) {
     bindWorkspaceEvents();
   }
@@ -195,6 +214,7 @@ function resetSignState(): void {
 function selectTool(tool: ToolInfo | null, syncHash = true): void {
   clearUploadedFiles();
   state.currentTool = tool;
+  state.currentLegalPage = null;
   state.isProcessing = false;
   state.progressText = '';
   state.progressPercent = 0;
@@ -205,6 +225,26 @@ function selectTool(tool: ToolInfo | null, syncHash = true): void {
   resetSignState();
   if (syncHash && typeof window !== 'undefined') {
     const targetHash = formatToolHash(tool?.id ?? null);
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    }
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  renderApp();
+}
+
+function selectLegalPage(pageId: LegalPageId | null, syncHash = true): void {
+  clearUploadedFiles();
+  state.currentTool = null;
+  state.currentLegalPage = pageId;
+  state.isProcessing = false;
+  state.progressText = '';
+  state.progressPercent = 0;
+  state.resultBlob = null;
+  state.resultDetails = undefined;
+  resetSignState();
+  if (syncHash && typeof window !== 'undefined') {
+    const targetHash = pageId ? formatLegalHash(pageId) : '#/';
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
     }
@@ -818,14 +858,34 @@ async function handleIncomingFiles(newFiles: File[], append = false): Promise<vo
 function initRouting(): void {
   if (typeof window === 'undefined') return;
   const initialId = parseToolIdFromHash(window.location.hash);
+  const initialLegalId = initialId ? null : parseLegalPageFromHash(window.location.hash);
   if (initialId) {
     state.currentTool = TOOLS_LIST.find((t) => t.id === initialId) ?? null;
+    state.currentLegalPage = null;
+  } else if (initialLegalId) {
+    state.currentTool = null;
+    state.currentLegalPage = initialLegalId;
   }
   window.addEventListener('hashchange', () => {
-    const nextId = parseToolIdFromHash(window.location.hash);
-    if ((state.currentTool?.id ?? null) !== nextId) {
-      const nextTool = nextId ? (TOOLS_LIST.find((t) => t.id === nextId) ?? null) : null;
-      selectTool(nextTool, false);
+    const nextToolId = parseToolIdFromHash(window.location.hash);
+    if (nextToolId) {
+      if (state.currentTool?.id !== nextToolId || state.currentLegalPage !== null) {
+        const nextTool = TOOLS_LIST.find((t) => t.id === nextToolId) ?? null;
+        selectTool(nextTool, false);
+      }
+      return;
+    }
+
+    const nextLegalId = parseLegalPageFromHash(window.location.hash);
+    if (nextLegalId) {
+      if (state.currentLegalPage !== nextLegalId || state.currentTool !== null) {
+        selectLegalPage(nextLegalId, false);
+      }
+      return;
+    }
+
+    if (state.currentTool !== null || state.currentLegalPage !== null) {
+      selectTool(null, false);
     }
   });
   document.addEventListener('keydown', (e) => {
