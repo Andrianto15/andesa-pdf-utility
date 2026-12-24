@@ -11,6 +11,7 @@ import { renderFooter } from './components/footer';
 import { renderFeedbackModal, type FeedbackModalState } from './components/feedbackModal';
 import {
   FEEDBACK_LIMITS,
+  getDefaultSubjectForCategory,
   submitFeedback,
   validateFeedbackInput,
   type FeedbackCategory,
@@ -107,6 +108,7 @@ const state: AppState = {
   feedback: {
     isOpen: false,
     category: 'bug',
+    subject: getDefaultSubjectForCategory('bug'),
     message: '',
     name: '',
     email: '',
@@ -223,6 +225,7 @@ function resetFeedbackForm(): void {
   state.feedback = {
     isOpen: false,
     category: 'bug',
+    subject: getDefaultSubjectForCategory('bug'),
     message: '',
     name: '',
     email: '',
@@ -269,10 +272,18 @@ function bindFeedbackEvents(): void {
       const category = btn.dataset.feedbackCategory as FeedbackCategory | undefined;
       if (category && category !== state.feedback.category) {
         state.feedback.category = category;
+        state.feedback.subject = getDefaultSubjectForCategory(category);
         delete state.feedback.fieldErrors.category;
+        delete state.feedback.fieldErrors.subject;
         renderApp();
       }
     });
+  });
+
+  const subjectSelect = document.getElementById('feedback-subject') as HTMLSelectElement | null;
+  subjectSelect?.addEventListener('change', () => {
+    state.feedback.subject = subjectSelect.value;
+    delete state.feedback.fieldErrors.subject;
   });
 
   const messageInput = document.getElementById('feedback-message') as HTMLTextAreaElement | null;
@@ -305,6 +316,7 @@ function bindFeedbackEvents(): void {
 
     const validation = validateFeedbackInput({
       category: state.feedback.category,
+      subject: state.feedback.subject,
       message: state.feedback.message,
       name: state.feedback.name,
       email: state.feedback.email,
@@ -325,6 +337,7 @@ function bindFeedbackEvents(): void {
 
     const result = await submitFeedback({
       category: state.feedback.category,
+      subject: state.feedback.subject.trim(),
       message: state.feedback.message.trim(),
       name: state.feedback.name.trim(),
       email: state.feedback.email.trim(),

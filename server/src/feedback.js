@@ -1,16 +1,19 @@
 import nodemailer from 'nodemailer';
 
-export const FEEDBACK_CATEGORIES = ['bug', 'feature', 'enhancement'];
+export const FEEDBACK_CATEGORIES = ['bug', 'feature', 'enhancement', 'privacy', 'other'];
 
 export const FEEDBACK_CATEGORY_LABELS = {
   bug: 'Bug',
   feature: 'Saran Fitur Baru',
   enhancement: 'Enhancement',
+  privacy: 'Privasi & Keamanan',
+  other: 'Lainnya',
 };
 
 export const FEEDBACK_LIMITS = {
   minMessage: 10,
   maxMessage: 2000,
+  maxSubject: 120,
   maxName: 100,
   maxEmail: 254,
   maxTool: 64,
@@ -42,6 +45,20 @@ export function validateFeedbackPayload(body) {
   const category = typeof body.category === 'string' ? body.category.trim().toLowerCase() : '';
   if (!FEEDBACK_CATEGORIES.includes(category)) {
     return { ok: false, error: 'Kategori masukan tidak valid.' };
+  }
+
+  let subject = '';
+  if (body.subject !== undefined && body.subject !== null) {
+    if (typeof body.subject !== 'string') {
+      return { ok: false, error: 'Format topik tidak valid.' };
+    }
+    if (hasHeaderInjection(body.subject)) {
+      return { ok: false, error: 'Topik mengandung karakter baris baru yang tidak diizinkan.' };
+    }
+    subject = body.subject.trim();
+    if (subject.length > FEEDBACK_LIMITS.maxSubject) {
+      return { ok: false, error: `Topik maksimal ${FEEDBACK_LIMITS.maxSubject} karakter.` };
+    }
   }
 
   if (typeof body.message !== 'string') {
@@ -103,6 +120,7 @@ export function validateFeedbackPayload(body) {
     honeypot: false,
     data: {
       category,
+      subject,
       message,
       name,
       email,
@@ -167,9 +185,11 @@ export function getSmtpConfig(env = process.env) {
 
 export function formatFeedbackEmail(data, config, now = new Date()) {
   const categoryLabel = FEEDBACK_CATEGORY_LABELS[data.category] || 'Masukan';
-  const subject = `[Andesa PDF][${categoryLabel}] Masukan Baru`;
+  const subjectText = data.subject ? data.subject : 'Masukan Baru';
+  const subject = `[Andesa PDF][${categoryLabel}] ${subjectText}`;
   const lines = [
     `Kategori     : ${categoryLabel}`,
+    `Topik        : ${data.subject || '-'}`,
     `Nama         : ${data.name || 'Anonim'}`,
     `Email        : ${data.email || '-'}`,
     `Tool Aktif   : ${data.context?.activeTool || 'home'}`,
