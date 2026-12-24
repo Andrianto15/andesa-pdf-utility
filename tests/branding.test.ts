@@ -7,43 +7,46 @@ import { renderHero } from '../src/components/hero';
 describe('Branding and Identity Verification (Andesa PDF)', () => {
   const rootDir = process.cwd();
 
-  test('Header component should display Andesa PDF brand name and Tanpa Batas & Free branding', () => {
+  test('Header component should display Andesa PDF brand name and clean subtitle without repeated badges', () => {
     const headerHtml = renderHeader();
     expect(headerHtml).toContain('Andesa PDF');
-    expect(headerHtml).toContain('Tanpa Batas');
-    expect(headerHtml).toContain('Free');
+    expect(headerHtml).toContain('Alat PDF di Browser');
+    expect(headerHtml).not.toContain('Tanpa Batas');
+    expect(headerHtml).not.toContain('Free');
     expect(headerHtml).not.toContain('DA-PDF');
     expect(headerHtml).not.toContain('Client-Side');
     expect(headerHtml).not.toContain('Zero Server');
   });
 
-  test('Hero component should display Tanpa Batas & Free branding and no zero-server claims', () => {
+  test('Hero component should display concise browser-first copy and no zero-server claims', () => {
     const heroHtml = renderHero();
-    expect(heroHtml).toContain('Tanpa Batas');
-    expect(heroHtml).toContain('Free');
+    expect(heroHtml).toContain('Olah Dokumen PDF');
+    expect(heroHtml).toContain('Langsung di Browser');
+    expect(heroHtml).toContain('Gratis Tanpa Kuota');
     expect(heroHtml).not.toContain('Tanpa Server Backend');
     expect(heroHtml).not.toContain('Tanpa Pernah Upload ke Server');
     expect(heroHtml).not.toContain('Privasi Dokumen Terjamin 100%');
+    expect(heroHtml).not.toContain('100% Free & Bebas Biaya');
   });
 
-  test('Footer component should display Andesa PDF brand name, Tanpa Batas & Free branding, and copyright notice', () => {
+  test('Footer component should display Andesa PDF brand name and copyright notice without duplicated hero badges', () => {
     const footerHtml = renderFooter();
     expect(footerHtml).toContain('Andesa PDF');
-    expect(footerHtml).toContain('Tanpa Batas');
-    expect(footerHtml).toContain('Free');
     expect(footerHtml).toContain('2026 Andrianto Nur Iskandar');
     expect(footerHtml).toContain('MIT License');
+    expect(footerHtml).not.toContain('Tanpa Batas');
+    expect(footerHtml).not.toContain('100% Free');
     expect(footerHtml).not.toContain('DA-PDF');
     expect(footerHtml).not.toContain('Client-Side');
     expect(footerHtml).not.toContain('Zero-Server');
   });
 
-  test('index.html should have Andesa PDF title and description with Tanpa Batas & Free branding', () => {
+  test('index.html should have Andesa PDF title and description in consistent Indonesian', () => {
     const indexHtmlPath = path.resolve(rootDir, 'index.html');
     const indexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
-    expect(indexHtml).toContain('<title>Andesa PDF - Utilitas PDF Tanpa Batas & Free</title>');
-    expect(indexHtml).toContain('Koleksi alat PDF lengkap Andesa PDF');
+    expect(indexHtml).toContain('<title>Andesa PDF - Alat PDF Gratis di Browser</title>');
+    expect(indexHtml).toContain('11 alat PDF gratis di browser');
     expect(indexHtml).not.toContain('DA-PDF');
     expect(indexHtml).not.toContain('100% Client-Side');
     expect(indexHtml).not.toContain('Zero Server');

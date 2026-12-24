@@ -111,7 +111,7 @@ function renderUploadDropzone(tool: ToolInfo): string {
       <div class="mt-8 pt-5 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs text-slate-500 dark:text-slate-300">
         <span class="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
           <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-          Tanpa Batas & Free
+          Gratis
         </span>
         <span>•</span>
         <span>Maksimal 100MB per file</span>
@@ -507,8 +507,8 @@ function renderSignControls(file: UploadedFileItem): string {
             <div class="flex items-center justify-between mt-3">
               <button type="button" id="btn-clear-signature" class="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold cursor-pointer min-h-[44px] flex items-center">Bersihkan Goresan</button>
               <label class="text-xs text-steelblue-600 dark:text-steelblue-400 hover:text-steelblue-700 dark:hover:text-steelblue-300 font-semibold cursor-pointer min-h-[44px] flex items-center">
-                Upload PNG / JPG
-                <input type="file" id="sign-upload-png" class="hidden" accept="image/png,image/jpeg" aria-label="Upload gambar tanda tangan format PNG atau JPG" />
+                Unggah PNG / JPG
+                <input type="file" id="sign-upload-png" class="hidden" accept="image/png,image/jpeg" aria-label="Unggah gambar tanda tangan format PNG atau JPG" />
               </label>
             </div>
           </div>
@@ -521,7 +521,7 @@ function renderSignControls(file: UploadedFileItem): string {
         <!-- Interactive PDF Page Placement Preview -->
         <div class="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col items-center">
           <h3 class="text-xs font-bold tracking-[0.02em] text-slate-700 dark:text-slate-300 self-start mb-3">
-            Preview & Posisikan Tanda Tangan
+            Pratinjau & Posisikan Tanda Tangan
           </h3>
           <div id="sign-preview-wrapper" class="relative max-w-full overflow-hidden rounded-xl border border-slate-300 dark:border-slate-700 shadow-sm bg-white dark:bg-slate-900">
             <canvas id="sign-pdf-canvas" class="max-w-full block"></canvas>
@@ -820,11 +820,11 @@ function renderResultView(
         <svg class="w-8 h-8 sm:w-10 sm:h-10" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
       </div>
 
-      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 mb-2">Dokumen Berhasil Diproses!</h2>
+      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 mb-2">Dokumen Berhasil Diproses</h2>
       <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-300 mb-6">${
         isHybridServerTool(tool.id)
           ? 'File Anda siap diunduh.'
-          : 'File Anda siap diunduh langsung dari peramban.'
+          : 'File Anda siap diunduh langsung dari browser.'
       }</p>
 
       <!-- Details comparison if compression -->

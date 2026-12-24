@@ -15,17 +15,12 @@ export function renderHeader(): string {
           <div>
             <div class="flex items-center gap-2">
               <span class="font-extrabold text-xl tracking-tight text-slate-900 dark:text-slate-100">Andesa PDF</span>
-              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-steelblue-50 dark:bg-steelblue-950 text-steelblue-700 dark:text-steelblue-300 border border-steelblue-200 dark:border-steelblue-800">Tanpa Batas</span>
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-300 font-medium hidden sm:block">Tanpa Batas • Bebas Biaya • 100% Free</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-300 font-medium hidden sm:block">Alat PDF di Browser</p>
           </div>
         </a>
 
         <div class="flex items-center gap-1.5 sm:gap-3">
-          <div class="hidden sm:flex items-center px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-xs">
-            <span>Tanpa Batas & Free</span>
-          </div>
-
           <button
             type="button"
             id="btn-open-feedback"

@@ -2,6 +2,19 @@
 
 ## Versi 0.2.7
 
+### Audit & Perbaikan Copywriting (`antislop-copywriting`)
+- **Penghapusan pengulangan & badge dekoratif (`index.html`, `src/components/header.ts`, `src/components/hero.ts`, `src/components/footer.ts`, `src/tools/index.ts`, `src/components/toolWorkspace.ts`)**:
+  - Menghapus badge `Tanpa Batas` dan `Tanpa Batas & Free` di header serta menyederhanakan subjudul header menjadi `Alat PDF di Browser`.
+  - Memperjelas hero menjadi `Olah Dokumen PDF, Langsung di Browser` dengan fakta konkret (`9 dari 11 alat berjalan lokal tanpa unggah ke server`) dan feature pills tanpa duplikasi (`Proses Lokal di Browser`, `Tanpa Akun`, `Gratis Tanpa Kuota`).
+  - Menghapus baris pill duplikat di footer dan menyederhanakan judul footer menjadi `Andesa PDF`.
+  - Menghapus badge dekoratif `Hemat Ukuran` (`compress`) dan `E-Sign` (`sign`), serta mengganti badge `Tanpa Batas`/`Editable` pada `word-to-pdf` dan `pdf-to-word` menjadi `Hybrid`.
+  - Memperbarui `index.html` (`title` dan `meta description`) ke Bahasa Indonesia yang konsisten (`Gratis`, tanpa `Free`/`Tanpa Batas` berulang).
+- **Penyeragaman istilah & microcopy (`src/components/toolWorkspace.ts`, `src/utils/feedback.ts`, `src/controllers/feedbackController.ts`, `src/controllers/toolRunner.ts`, `src/main.ts`)**:
+  - Menyeragamkan `Free`/`peramban`/`Upload`/`Preview` menjadi `Gratis`/`browser`/`Unggah`/`Pratinjau`, serta label kategori masukan menjadi `Laporan Bug`, `Saran Fitur`, dan `Peningkatan`.
+  - Merapikan CTA `Kompres Sekarang` -> `Kompres PDF` dan menghapus tanda seru berlebih pada judul hasil, progress text, serta toast notifikasi.
+- **Pengujian (`tests/branding.test.ts`, `tests/feedback.test.ts`, `tests/coreUx.test.ts`, `tests/theme.test.ts`)**:
+  - Memperbarui assertion copywriting dan kelas tema header (`group-hover:bg-steelblue-700`) agar selaras dengan teks baru tanpa badge `Tanpa Batas`.
+
 ### Hardening Keamanan Backend & Docker (Anti-Spam, Anti-DoS, Anti-Eksploitasi)
 - **Rilis & Versi (`package.json`, `src/controllers/feedbackController.ts`, `README.md`)**:
   - Menaikkan versi aplikasi dari `0.2.6` ke `0.2.7`.

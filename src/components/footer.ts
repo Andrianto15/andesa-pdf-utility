@@ -8,19 +8,9 @@ export function renderFooter(): string {
               <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </div>
             <div>
-              <p class="font-bold text-slate-800 dark:text-slate-200">Andesa PDF - Toolkit PDF Tanpa Batas & Free</p>
+              <p class="font-bold text-slate-800 dark:text-slate-200">Andesa PDF</p>
               <p class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">11 alat untuk menggabungkan, memisahkan, mengompres, menandatangani, dan mengonversi PDF langsung di browser.</p>
             </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-slate-600 dark:text-slate-300 font-medium">
-            <span class="text-emerald-700 dark:text-emerald-400">
-              Tanpa Batas Kuota
-            </span>
-            <span>•</span>
-            <span>Cepat & Presisi</span>
-            <span>•</span>
-            <span>100% Free</span>
           </div>
         </div>
 
