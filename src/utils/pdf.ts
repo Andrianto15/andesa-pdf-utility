@@ -28,7 +28,7 @@ if (typeof window !== 'undefined') {
 
 export async function loadPdf(data: ArrayBuffer | Uint8Array) {
   const loadingTask = pdfjsLib.getDocument({
-    data: new Uint8Array(data),
+    data: new Uint8Array(data).slice(),
     isEvalSupported: false,
   });
   return await loadingTask.promise;

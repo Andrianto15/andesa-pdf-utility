@@ -1,7 +1,7 @@
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 import { readFileAsArrayBuffer } from '../utils/format';
 import { loadPdf } from '../utils/pdf';
-import { checkBackendHealth } from './wordToPdf';
+import { checkBackendHealth, convertDocumentViaServer } from './wordToPdf';
 import { getBackendUrl } from '../utils/config';
 
 export interface PdfToWordOptions {
@@ -14,30 +14,7 @@ export async function convertPdfToWordViaServer(
   backendUrl?: string,
   onProgress?: (current: number, total: number) => void
 ): Promise<Blob> {
-  const targetUrl = getBackendUrl(backendUrl);
-  onProgress?.(1, 3);
-  const formData = new FormData();
-  formData.append('file', file);
-
-  onProgress?.(2, 3);
-  const response = await fetch(`${targetUrl}/api/convert/pdf-to-word`, {
-    method: 'POST',
-    body: formData,
-  });
-
-  if (!response.ok) {
-    let errorMsg = `Server error (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson.error) errorMsg = errJson.error;
-    } catch {
-      // Ignore JSON parse error
-    }
-    throw new Error(errorMsg);
-  }
-
-  onProgress?.(3, 3);
-  return await response.blob();
+  return convertDocumentViaServer('/api/convert/pdf-to-word', file, backendUrl, onProgress);
 }
 
 export async function convertPdfToWordClient(
@@ -74,22 +51,28 @@ export async function convertPdfToWordClient(
       );
     }
 
-    const heights = items.map((it) => Math.abs(it.transform[0] || it.height || 12));
+    const textItems = items.filter(
+      (it) => it && 'str' in it && Array.isArray(it.transform)
+    );
+    if (textItems.length === 0) continue;
+
+    const heights = textItems.map((it) => Math.abs(it.transform[0] || it.height || 12));
     const avgHeight = heights.reduce((a, b) => a + b, 0) / (heights.length || 1);
 
     let lastY: number | null = null;
     let currentLine = '';
     let isCurrentHeader = false;
 
-    for (const item of items) {
-      if (!('str' in item)) continue;
+    for (const item of textItems) {
       const str = item.str;
       if (!str.trim()) continue;
 
       const y = item.transform[5];
       const itemHeight = Math.abs(item.transform[0] || item.height || avgHeight);
 
-      if (lastY !== null && Math.abs(y - lastY) > itemHeight * 0.8) {
+      if (lastY === null) {
+        isCurrentHeader = itemHeight > avgHeight * 1.35;
+      } else if (Math.abs(y - lastY) > itemHeight * 0.8) {
         if (currentLine.trim()) {
           docChildren.push(createWordParagraph(currentLine.trim(), isCurrentHeader));
         }
