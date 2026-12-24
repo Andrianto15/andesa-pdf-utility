@@ -128,13 +128,19 @@ describe('Security Hardening & XSS Defense (Phase 1)', () => {
   });
 
   describe('Content Security Policy Header in index.html', () => {
-    test('index.html must include Content-Security-Policy meta tag', () => {
+    test('index.html must include hardened Content-Security-Policy meta tag and external theme script', () => {
       const htmlPath = path.resolve(rootDir, 'index.html');
       const htmlContent = fs.readFileSync(htmlPath, 'utf8');
 
       expect(htmlContent).toContain('http-equiv="Content-Security-Policy"');
       expect(htmlContent).toContain("default-src 'self'");
+      expect(htmlContent).toContain("script-src 'self';");
       expect(htmlContent).toContain("object-src 'none'");
+      expect(htmlContent).toContain("form-action 'self'");
+      expect(htmlContent).not.toContain('ws:');
+      expect(htmlContent).not.toContain('wss:');
+      expect(htmlContent).toContain('<script src="/theme-init.js"></script>');
+      expect(fs.existsSync(path.resolve(rootDir, 'public/theme-init.js'))).toBe(true);
     });
   });
 

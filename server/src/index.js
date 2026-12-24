@@ -6,6 +6,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import {
   createFeedbackHandler,
   createRateLimiter,
@@ -24,6 +25,12 @@ const MAX_CENTRAL_DIR_BYTES = 16 * 1024 * 1024; // 16MB
 const MAX_EOCD_SEARCH_BYTES = 65557; // 22 byte EOCD + max 65535 byte comment
 const EOCD_SIGNATURE = 0x06054b50;
 const CD_ENTRY_SIGNATURE = 0x02014b50;
+const LOCAL_HEADER_SIGNATURE = 0x04034b50;
+const EXTERNAL_REL_PATTERN =
+  /targetmode\s*=\s*["']external["']|target\s*=\s*["']\s*(?:https?|ftp|file|smb|ldap):/i;
+const DANGEROUS_XML_PATTERN =
+  /<(?:\w+:)?altchunk\b|\b(?:includetext|includepicture|ddeauto)\b|file:\/\//i;
+const MACRO_ENTRY_PATTERN = /(^|\/)vbaproject\.bin$/i;
 
 export function isValidDocxBuffer(buffer) {
   if (!buffer || buffer.length < 4) return false;
@@ -51,41 +58,102 @@ function findEocdOffset(buffer) {
   return -1;
 }
 
-function validateCentralDirectory(cdBuffer, totalEntries, limits) {
+function parseCentralDirectoryEntries(cdBuffer, totalEntries, fileSize) {
   let offset = 0;
-  let totalUncompressed = 0;
-  let parsedEntries = 0;
+  const entries = [];
 
-  while (parsedEntries < totalEntries && offset + 46 <= cdBuffer.length) {
+  while (entries.length < totalEntries && offset + 46 <= cdBuffer.length) {
     if (cdBuffer.readUInt32LE(offset) !== CD_ENTRY_SIGNATURE) {
       return { ok: false, reason: 'Struktur arsip DOCX tidak valid.' };
     }
 
+    const compressionMethod = cdBuffer.readUInt16LE(offset + 10);
+    const compressedSize = cdBuffer.readUInt32LE(offset + 20);
     const uncompressedSize = cdBuffer.readUInt32LE(offset + 24);
-    if (uncompressedSize === 0xffffffff) {
+    if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff) {
       return { ok: false, reason: 'Arsip DOCX ZIP64 tidak diizinkan demi keamanan server.' };
-    }
-
-    totalUncompressed += uncompressedSize;
-    if (totalUncompressed > limits.maxUncompressedBytes) {
-      return { ok: false, reason: 'Ukuran isi terkompresi DOCX melebihi batas maksimal 200MB.' };
     }
 
     const fileNameLen = cdBuffer.readUInt16LE(offset + 28);
     const extraLen = cdBuffer.readUInt16LE(offset + 30);
     const commentLen = cdBuffer.readUInt16LE(offset + 32);
-    offset += 46 + fileNameLen + extraLen + commentLen;
-    parsedEntries++;
+    const localHeaderOffset = cdBuffer.readUInt32LE(offset + 42);
+    const entryEnd = offset + 46 + fileNameLen + extraLen + commentLen;
+    if (entryEnd > cdBuffer.length) {
+      return { ok: false, reason: 'Metadata entri arsip DOCX terpotong atau tidak valid.' };
+    }
+    if (localHeaderOffset + 30 > fileSize) {
+      return { ok: false, reason: 'Offset header lokal arsip DOCX tidak valid.' };
+    }
+
+    const fileName = cdBuffer.toString('utf8', offset + 46, offset + 46 + fileNameLen);
+    if (MACRO_ENTRY_PATTERN.test(fileName)) {
+      return { ok: false, reason: 'Arsip DOCX bermakro (VBA) tidak diizinkan.' };
+    }
+    if (compressionMethod !== 0 && compressionMethod !== 8) {
+      return { ok: false, reason: 'Metode kompresi dalam arsip DOCX tidak didukung.' };
+    }
+
+    entries.push({ fileName, compressionMethod, compressedSize, uncompressedSize, localHeaderOffset });
+    offset = entryEnd;
   }
 
-  return { ok: true };
+  if (entries.length !== totalEntries) {
+    return { ok: false, reason: 'Jumlah entri Central Directory DOCX tidak sesuai.' };
+  }
+
+  return { ok: true, entries };
+}
+
+function inspectEntryPayload(fileName, compressionMethod, compressedSlice, remainingBytes) {
+  let contentBuffer;
+  if (compressionMethod === 0) {
+    if (compressedSlice.length > remainingBytes) {
+      return { ok: false, reason: 'Ukuran isi terkompresi DOCX melebihi batas maksimal 200MB.' };
+    }
+    contentBuffer = compressedSlice;
+  } else {
+    try {
+      contentBuffer = zlib.inflateRawSync(compressedSlice, { maxOutputLength: remainingBytes });
+    } catch {
+      return {
+        ok: false,
+        reason: 'Isi arsip DOCX rusak atau ukuran hasil dekompresi melebihi batas maksimal 200MB.',
+      };
+    }
+  }
+
+  const lowerName = fileName.toLowerCase();
+  if (lowerName.endsWith('.rels')) {
+    const text = contentBuffer.toString('utf8');
+    if (EXTERNAL_REL_PATTERN.test(text)) {
+      return {
+        ok: false,
+        reason: 'Arsip DOCX mengandung tautan eksternal yang tidak diizinkan.',
+      };
+    }
+  } else if (lowerName.endsWith('.xml')) {
+    const text = contentBuffer.toString('utf8');
+    if (DANGEROUS_XML_PATTERN.test(text)) {
+      return {
+        ok: false,
+        reason: 'Arsip DOCX mengandung referensi eksternal atau objek aktif yang tidak diizinkan.',
+      };
+    }
+  }
+
+  return { ok: true, byteLength: contentBuffer.length };
 }
 
 export function inspectZipBufferLimits(buffer, limits = DOCX_ZIP_LIMITS) {
-  if (!buffer || buffer.length < 22) return { ok: true };
+  if (!buffer || buffer.length < 22) {
+    return { ok: false, reason: 'Berkas DOCX terlalu kecil atau bukan arsip ZIP yang valid.' };
+  }
 
   const eocdOffset = findEocdOffset(buffer);
-  if (eocdOffset === -1) return { ok: true };
+  if (eocdOffset === -1) {
+    return { ok: false, reason: 'Header penutup arsip DOCX (EOCD) tidak ditemukan.' };
+  }
 
   const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
   const cdSize = buffer.readUInt32LE(eocdOffset + 12);
@@ -99,7 +167,35 @@ export function inspectZipBufferLimits(buffer, limits = DOCX_ZIP_LIMITS) {
   }
 
   const cdBuffer = buffer.subarray(cdOffset, cdOffset + cdSize);
-  return validateCentralDirectory(cdBuffer, totalEntries, limits);
+  const parsed = parseCentralDirectoryEntries(cdBuffer, totalEntries, buffer.length);
+  if (!parsed.ok) return parsed;
+
+  let totalActualUncompressed = 0;
+  for (const entry of parsed.entries) {
+    const lfhOffset = entry.localHeaderOffset;
+    if (buffer.readUInt32LE(lfhOffset) !== LOCAL_HEADER_SIGNATURE) {
+      return { ok: false, reason: 'Header lokal entri DOCX tidak valid.' };
+    }
+    const lfhNameLen = buffer.readUInt16LE(lfhOffset + 26);
+    const lfhExtraLen = buffer.readUInt16LE(lfhOffset + 28);
+    const dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen;
+    const dataEnd = dataStart + entry.compressedSize;
+    if (dataEnd > buffer.length) {
+      return { ok: false, reason: 'Data entri arsip DOCX terpotong atau tidak valid.' };
+    }
+
+    const remainingBytes = limits.maxUncompressedBytes - totalActualUncompressed;
+    const check = inspectEntryPayload(
+      entry.fileName,
+      entry.compressionMethod,
+      buffer.subarray(dataStart, dataEnd),
+      remainingBytes
+    );
+    if (!check.ok) return check;
+    totalActualUncompressed += check.byteLength;
+  }
+
+  return { ok: true };
 }
 
 export async function inspectZipFileLimits(filePath, limits = DOCX_ZIP_LIMITS) {
@@ -107,14 +203,18 @@ export async function inspectZipFileLimits(filePath, limits = DOCX_ZIP_LIMITS) {
   try {
     handle = await fs.open(filePath, 'r');
     const stat = await handle.stat();
-    if (stat.size < 22) return { ok: true };
+    if (stat.size < 22) {
+      return { ok: false, reason: 'Berkas DOCX terlalu kecil atau bukan arsip ZIP yang valid.' };
+    }
 
     const tailSize = Math.min(stat.size, MAX_EOCD_SEARCH_BYTES);
     const tailBuffer = Buffer.allocUnsafe(tailSize);
     await handle.read(tailBuffer, 0, tailSize, stat.size - tailSize);
 
     const eocdOffset = findEocdOffset(tailBuffer);
-    if (eocdOffset === -1) return { ok: true };
+    if (eocdOffset === -1) {
+      return { ok: false, reason: 'Header penutup arsip DOCX (EOCD) tidak ditemukan.' };
+    }
 
     const totalEntries = tailBuffer.readUInt16LE(eocdOffset + 10);
     const cdSize = tailBuffer.readUInt32LE(eocdOffset + 12);
@@ -129,7 +229,42 @@ export async function inspectZipFileLimits(filePath, limits = DOCX_ZIP_LIMITS) {
 
     const cdBuffer = Buffer.allocUnsafe(cdSize);
     await handle.read(cdBuffer, 0, cdSize, cdOffset);
-    return validateCentralDirectory(cdBuffer, totalEntries, limits);
+    const parsed = parseCentralDirectoryEntries(cdBuffer, totalEntries, stat.size);
+    if (!parsed.ok) return parsed;
+
+    const lfhHeader = Buffer.allocUnsafe(30);
+    let totalActualUncompressed = 0;
+    for (const entry of parsed.entries) {
+      const lfhOffset = entry.localHeaderOffset;
+      await handle.read(lfhHeader, 0, 30, lfhOffset);
+      if (lfhHeader.readUInt32LE(0) !== LOCAL_HEADER_SIGNATURE) {
+        return { ok: false, reason: 'Header lokal entri DOCX tidak valid.' };
+      }
+      const lfhNameLen = lfhHeader.readUInt16LE(26);
+      const lfhExtraLen = lfhHeader.readUInt16LE(28);
+      const dataStart = lfhOffset + 30 + lfhNameLen + lfhExtraLen;
+      const dataEnd = dataStart + entry.compressedSize;
+      if (dataEnd > stat.size) {
+        return { ok: false, reason: 'Data entri arsip DOCX terpotong atau tidak valid.' };
+      }
+
+      const compressedSlice = Buffer.allocUnsafe(entry.compressedSize);
+      if (entry.compressedSize > 0) {
+        await handle.read(compressedSlice, 0, entry.compressedSize, dataStart);
+      }
+
+      const remainingBytes = limits.maxUncompressedBytes - totalActualUncompressed;
+      const check = inspectEntryPayload(
+        entry.fileName,
+        entry.compressionMethod,
+        compressedSlice,
+        remainingBytes
+      );
+      if (!check.ok) return check;
+      totalActualUncompressed += check.byteLength;
+    }
+
+    return { ok: true };
   } finally {
     if (handle) await handle.close();
   }
@@ -184,6 +319,27 @@ export function getAllowedCorsOrigins(envOrigin) {
   ];
 }
 
+export async function prepareSafeLibreOfficeProfile(tempDir) {
+  const userDir = path.join(tempDir, 'user_profile', 'user');
+  await fs.mkdir(userDir, { recursive: true });
+  const registryPath = path.join(userDir, 'registrymodifications.xcu');
+  const registryXml = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
+    <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
+  </item>
+  <item oor:path="/org.openoffice.Office.Writer/Content/Update">
+    <prop oor:name="Link" oor:op="fuse"><value>0</value></prop>
+  </item>
+  <item oor:path="/org.openoffice.Office.Common/Save/Document">
+    <prop oor:name="LoadPrinter" oor:op="fuse"><value>false</value></prop>
+  </item>
+</oor:items>
+`;
+  await fs.writeFile(registryPath, registryXml, 'utf8');
+  return registryPath;
+}
+
 export function buildLibreOfficeArgs({ tempDir, inputPath, format, inFilter }) {
   const profileUri = `file://${path.join(tempDir, 'user_profile').replace(/\\/g, '/')}`;
   const args = [
@@ -233,14 +389,16 @@ const allowedOrigins = getAllowedCorsOrigins(process.env.CORS_ORIGIN);
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error('Origin tidak diizinkan oleh kebijakan CORS'));
-      }
-    },
-    credentials: true,
+    origin: allowedOrigins.includes('*')
+      ? '*'
+      : (origin, callback) => {
+          if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+          } else {
+            callback(new Error('Origin tidak diizinkan oleh kebijakan CORS'));
+          }
+        },
+    credentials: false,
   })
 );
 
@@ -372,7 +530,6 @@ app.get('/api/health', healthRateLimitMiddleware, async (_req, res) => {
     status: 'ok',
     service: 'andesa-pdf-backend',
     engine: binary ? 'libreoffice' : 'unavailable',
-    libreofficePath: binary,
     feedbackConfigured: Boolean(getSmtpConfig()),
   });
 });
@@ -437,6 +594,7 @@ function createConversionHandler({
       const expectedOutputPath = path.join(tempDir, outputFilename);
 
       await moveUploadedFile(uploadedFilePath, inputPath);
+      await prepareSafeLibreOfficeProfile(tempDir);
 
       const args = buildLibreOfficeArgs({ tempDir, inputPath, format, inFilter });
       const safeEnv = buildSafeLibreOfficeEnv(tempDir);

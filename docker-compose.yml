@@ -12,7 +12,10 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /tmp:rw,noexec,nosuid,size=256m
+      - /tmp:rw,noexec,nosuid,size=512m
+    # Catatan keamanan produksi: isolasi egress jaringan untuk konversi LibreOffice
+    # (mis. pisahkan service konversi dengan network_mode: none atau blokir egress via firewall)
+    # agar dokumen yang diproses tidak dapat menjangkau jaringan internal/metadata cloud.
     mem_limit: 1g
     memswap_limit: 1g
     cpus: '1.5'

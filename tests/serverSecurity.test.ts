@@ -1,5 +1,6 @@
 import fs from 'fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'path';
 import JSZip from 'jszip';
 import {
@@ -9,6 +10,7 @@ import {
   getAllowedCorsOrigins,
   buildLibreOfficeArgs,
   buildSafeLibreOfficeEnv,
+  prepareSafeLibreOfficeProfile,
   inspectZipBufferLimits,
   createRateLimitMiddleware,
   resetConversionRateLimiter,
@@ -158,6 +160,62 @@ describe('Server Security Hardening & Isolation (Phase 2)', () => {
       expect(inspectZipBufferLimits(validBuf, { maxEntries: 10, maxUncompressedBytes: 10 }).ok).toBe(false);
     });
 
+    test('inspectZipBufferLimits should fail-closed on missing EOCD, truncated CD, and spoofed uncompressed size', async () => {
+      expect(inspectZipBufferLimits(Buffer.from('PK\x03\x04short')).ok).toBe(false);
+      expect(inspectZipBufferLimits(Buffer.alloc(64, 0x41)).ok).toBe(false);
+
+      const zip = new JSZip();
+      zip.file('word/document.xml', '<w:document>' + 'A'.repeat(2000) + '</w:document>');
+      const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+
+      // Truncate Central Directory by claiming more entries in EOCD
+      const eocdPos = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+      const truncatedCd = Buffer.from(buf);
+      truncatedCd.writeUInt16LE(5, eocdPos + 10);
+      expect(inspectZipBufferLimits(truncatedCd).ok).toBe(false);
+
+      // Spoof uncompressedSize in Central Directory to 10 bytes while actual inflated size is >2000 bytes
+      const cdOffset = buf.readUInt32LE(eocdPos + 16);
+      const spoofed = Buffer.from(buf);
+      spoofed.writeUInt32LE(10, cdOffset + 24);
+      expect(inspectZipBufferLimits(spoofed, { maxEntries: 10, maxUncompressedBytes: 500 }).ok).toBe(false);
+    });
+
+    test('inspectZipBufferLimits should reject external relationships, dangerous XML, and VBA macros', async () => {
+      const extRelZip = new JSZip();
+      extRelZip.file(
+        'word/_rels/document.xml.rels',
+        '<Relationships><Relationship Id="rId1" Target="http://169.254.169.254/latest/meta-data/" TargetMode="External"/></Relationships>'
+      );
+      expect(inspectZipBufferLimits(await extRelZip.generateAsync({ type: 'nodebuffer' })).ok).toBe(false);
+
+      const altChunkZip = new JSZip();
+      altChunkZip.file('word/document.xml', '<w:document><w:altChunk r:id="rId1"/></w:document>');
+      expect(inspectZipBufferLimits(await altChunkZip.generateAsync({ type: 'nodebuffer' })).ok).toBe(false);
+
+      const includeZip = new JSZip();
+      includeZip.file('word/document.xml', '<w:document><w:instrText>INCLUDEPICTURE "file:///etc/passwd"</w:instrText></w:document>');
+      expect(inspectZipBufferLimits(await includeZip.generateAsync({ type: 'nodebuffer' })).ok).toBe(false);
+
+      const macroZip = new JSZip();
+      macroZip.file('word/vbaProject.bin', Buffer.from([1, 2, 3, 4]));
+      expect(inspectZipBufferLimits(await macroZip.generateAsync({ type: 'nodebuffer' })).ok).toBe(false);
+    });
+
+    test('prepareSafeLibreOfficeProfile should disable macros and external link updates', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'andesa-lo-prof-'));
+      try {
+        const regPath = await prepareSafeLibreOfficeProfile(tempDir);
+        const xml = fs.readFileSync(regPath, 'utf8');
+        expect(xml).toContain('MacroSecurityLevel');
+        expect(xml).toContain('<value>3</value>');
+        expect(xml).toContain('Link');
+        expect(xml).toContain('<value>0</value>');
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
     test('createRateLimitMiddleware should respond with 429 and Retry-After when exceeded', () => {
       const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 1 });
       const middleware = createRateLimitMiddleware(limiter, 'Terlalu banyak permintaan.');
@@ -197,14 +255,27 @@ describe('Server Security Hardening & Isolation (Phase 2)', () => {
   });
 
   describe('HTTP Security Headers & Slot Cleanup', () => {
-    test('server responses should include security headers and hide x-powered-by', async () => {
+    test('server responses should include security headers, hide x-powered-by, and omit libreofficePath', async () => {
       await withServer(async (baseUrl) => {
-        const res = await fetch(`${baseUrl}/api/health`);
+        const res = await fetch(`${baseUrl}/api/health`, {
+          headers: { Origin: 'http://localhost:5173' },
+        });
         expect(res.headers.get('x-content-type-options')).toBe('nosniff');
         expect(res.headers.get('x-frame-options')).toBe('DENY');
         expect(res.headers.get('referrer-policy')).toBe('no-referrer');
         expect(res.headers.get('x-powered-by')).toBeNull();
+        expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+        const body = (await res.json()) as Record<string, unknown>;
+        expect(body.libreofficePath).toBeUndefined();
       });
+    });
+
+    test('server/package.json should pin multer to v2.x', () => {
+      const pkgPath = path.resolve(rootDir, 'server/package.json');
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
+        dependencies: Record<string, string>;
+      };
+      expect(pkg.dependencies.multer).toMatch(/^\^?2\./);
     });
 
     test('activeConversions slot should return to 0 after invalid conversion request', async () => {
